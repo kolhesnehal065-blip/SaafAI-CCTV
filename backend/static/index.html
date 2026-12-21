@@ -673,6 +673,10 @@
         return;
       }
       closeCameraModal();
+      if (editId && streamUrl) {
+        const imgEl = document.getElementById(`camImg-${editId}`);
+        if (imgEl) imgEl.dataset.streaming = '0';
+      }
       showToast(editId ? 'Camera updated' : 'Camera added & stream starting');
       await refreshAll();
     });
@@ -761,7 +765,7 @@
         `).join('');
       }
 
-      // Update live telemetry in place without reloading <img>
+      // Update live telemetry in place without reloading <img> unnecessarily
       cameras.forEach(cam => {
         const t = cam.telemetry || {};
         const dot = document.getElementById(`camDot-${cam.id}`);
@@ -769,6 +773,36 @@
         const offlineLayer = document.getElementById(`camOffline-${cam.id}`);
         const offlineTitle = document.getElementById(`camOfflineTitle-${cam.id}`);
         const offlineErr = document.getElementById(`camOfflineErr-${cam.id}`);
+        const imgEl = document.getElementById(`camImg-${cam.id}`);
+        const nameEl = document.getElementById(`camName-${cam.id}`);
+        const urlEl = document.getElementById(`camUrl-${cam.id}`);
+        const scoreEl = document.getElementById(`camLastScore-${cam.id}`);
+
+        if (nameEl) nameEl.textContent = cam.name || cam.camera_id;
+        if (urlEl) urlEl.textContent = cam.stream_url_masked;
+
+        if (imgEl) {
+          const shouldStream = cam.is_active && t.has_frame;
+          const prevActive = imgEl.dataset.streaming === '1';
+          if (shouldStream && !prevActive) {
+            imgEl.src = `/api/v1/cameras/${cam.id}/live?t=${Date.now()}`;
+            imgEl.dataset.streaming = '1';
+          } else if (!cam.is_active && prevActive) {
+            imgEl.removeAttribute('src');
+            imgEl.dataset.streaming = '0';
+          }
+        }
+
+        if (scoreEl) {
+          const latest = framesCache.find(f => f.company_id === cam.company_id && f.camera_id === cam.camera_id);
+          if (latest) {
+            scoreEl.style.display = 'inline-block';
+            scoreEl.className = `pill ${latest.status}`;
+            scoreEl.textContent = `${latest.cleanliness_score}/100`;
+          } else {
+            scoreEl.style.display = 'none';
+          }
+        }
 
         if (dot) dot.className = `dot ${t.status || 'offline'}`;
         if (statusEl) {

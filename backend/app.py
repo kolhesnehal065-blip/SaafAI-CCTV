@@ -106,7 +106,7 @@ def api_list_cameras(company_id: Optional[str] = Query(default=None)):
 
 
 @app.post("/api/v1/cameras", status_code=201)
-def api_create_camera(payload: CameraCreate):
+async def api_create_camera(payload: CameraCreate):
     try:
         cam = create_camera(
             company_id=payload.company_id,
@@ -127,7 +127,7 @@ def api_create_camera(payload: CameraCreate):
 
 
 @app.patch("/api/v1/cameras/{cam_db_id}")
-def api_update_camera(cam_db_id: int, payload: CameraUpdate):
+async def api_update_camera(cam_db_id: int, payload: CameraUpdate):
     existing = get_camera(cam_db_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Camera not found.")
@@ -144,7 +144,7 @@ def api_update_camera(cam_db_id: int, payload: CameraUpdate):
 
 
 @app.delete("/api/v1/cameras/{cam_db_id}")
-def api_delete_camera(cam_db_id: int):
+async def api_delete_camera(cam_db_id: int):
     if not get_camera(cam_db_id):
         raise HTTPException(status_code=404, detail="Camera not found.")
     stream_manager.remove_camera(cam_db_id)
@@ -170,6 +170,8 @@ async def api_capture_camera_now(cam_db_id: int):
         return result
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Capture/upload failed: {exc}")
 
 
 @app.get("/api/v1/cameras/{cam_db_id}/live")
