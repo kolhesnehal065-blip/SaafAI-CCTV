@@ -4,7 +4,29 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 BASE_DIR = Path(__file__).resolve().parent
-STORAGE_DIR = BASE_DIR / "storage"
+
+
+def _resolve_storage_dir() -> Path:
+    """Return a writable storage directory.
+
+    Serverless platforms (e.g. Vercel) mount the project filesystem as
+    read-only, so creating ``storage/`` next to the code fails. Fall back to
+    ``/tmp`` which is writable for the lifetime of the function invocation.
+    """
+    default = BASE_DIR / "storage"
+    try:
+        default.mkdir(parents=True, exist_ok=True)
+        probe = default / ".write_probe"
+        probe.touch()
+        probe.unlink()
+        return default
+    except OSError:
+        fallback = Path("/tmp") / "saafai_storage"
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
+
+
+STORAGE_DIR = _resolve_storage_dir()
 UPLOAD_DIR = STORAGE_DIR / "uploads"
 DB_PATH = STORAGE_DIR / "saafai.db"
 
@@ -28,6 +50,7 @@ def init_db() -> None:
                 received_at TEXT NOT NULL,
                 filename TEXT NOT NULL,
                 image_path TEXT NOT NULL,
+                image_url TEXT,
                 ai_mode TEXT NOT NULL,
                 model_name TEXT NOT NULL,
                 status TEXT NOT NULL,
@@ -39,6 +62,12 @@ def init_db() -> None:
             )
             """
         )
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(frame_analyses)").fetchall()
+        }
+        if "image_url" not in cols:
+            conn.execute("ALTER TABLE frame_analyses ADD COLUMN image_url TEXT")
         conn.commit()
 
 
@@ -48,10 +77,10 @@ def insert_frame(record: Dict[str, Any]) -> int:
         cursor = conn.execute(
             """
             INSERT INTO frame_analyses (
-                camera_id, captured_at, received_at, filename, image_path,
+                camera_id, captured_at, received_at, filename, image_path, image_url,
                 ai_mode, model_name, status, cleanliness_score, is_clean,
                 issues_json, summary, raw_response_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 record["camera_id"],
@@ -59,6 +88,7 @@ def insert_frame(record: Dict[str, Any]) -> int:
                 record["received_at"],
                 record["filename"],
                 record["image_path"],
+                record.get("image_url"),
                 record["ai_mode"],
                 record["model_name"],
                 record["status"],
@@ -69,6 +99,12 @@ def insert_frame(record: Dict[str, Any]) -> int:
                 json.dumps(record.get("raw_response")) if record.get("raw_response") is not None else None,
             ),
         )
+        cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(frame_analyses)").fetchall()
+        }
+        if "image_url" not in cols:
+            conn.execute("ALTER TABLE frame_analyses ADD COLUMN image_url TEXT")
         conn.commit()
         return int(cursor.lastrowid)
 
@@ -79,7 +115,8 @@ def _row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
     data["issues"] = json.loads(data.pop("issues_json") or "[]")
     raw = data.pop("raw_response_json", None)
     data["raw_response"] = json.loads(raw) if raw else None
-    data["image_url"] = f"/uploads/{data['filename']}"
+    if not data.get("image_url"):
+        data["image_url"] = f"/uploads/{data['filename']}"
     return data
 
 

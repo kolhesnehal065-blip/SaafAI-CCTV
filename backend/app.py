@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from ai_analyzer import analyze_frame
+from cloudinary_storage import is_cloudinary_configured, upload_image_to_cloudinary
 from database import UPLOAD_DIR, get_frame, get_stats, init_db, insert_frame, list_frames
 
 load_dotenv()
@@ -28,7 +29,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+try:
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+except OSError:
+    # Read-only filesystem fallback (e.g. Vercel): use /tmp for uploads
+    UPLOAD_DIR = Path("/tmp/saafai_uploads")
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 
@@ -41,6 +47,7 @@ def health():
         "status": "ok",
         "ai_mode": active_mode,
         "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash") if active_mode == "gemini_vision" else "saafai-mock-v1",
+        "storage": "cloudinary" if is_cloudinary_configured() else "local",
     }
 
 
@@ -60,8 +67,15 @@ async def analyze_uploaded_frame(
     if safe_name.startswith(f"{camera_id}_"):
         stored_filename = safe_name
 
-    dest_path = UPLOAD_DIR / stored_filename
-    dest_path.write_bytes(image_bytes)
+    if is_cloudinary_configured():
+        public_id = Path(stored_filename).stem
+        image_url = upload_image_to_cloudinary(image_bytes=image_bytes, public_id=public_id)
+        image_path = image_url
+    else:
+        dest_path = UPLOAD_DIR / stored_filename
+        dest_path.write_bytes(image_bytes)
+        image_url = f"/uploads/{stored_filename}"
+        image_path = str(dest_path)
 
     mime_type = image.content_type or "image/jpeg"
     analysis = analyze_frame(image_bytes=image_bytes, camera_id=camera_id, mime_type=mime_type)
@@ -72,7 +86,8 @@ async def analyze_uploaded_frame(
         "captured_at": captured_at,
         "received_at": received_at,
         "filename": stored_filename,
-        "image_path": str(dest_path),
+        "image_path": image_path,
+        "image_url": image_url,
         **analysis,
     }
     frame_id = insert_frame(record)
@@ -82,7 +97,7 @@ async def analyze_uploaded_frame(
         "camera_id": camera_id,
         "captured_at": captured_at,
         "received_at": received_at,
-        "image_url": f"/uploads/{stored_filename}",
+        "image_url": image_url,
         "ai_mode": analysis["ai_mode"],
         "model_name": analysis["model_name"],
         "cleanliness_score": analysis["cleanliness_score"],
@@ -173,18 +188,59 @@ def dashboard():
     }
     .stat-label { color: var(--muted); font-size: 0.85rem; }
     .stat-val { font-size: 1.8rem; font-weight: 700; margin-top: 6px; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 18px;
+    .carousel-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 12px;
     }
+    .carousel-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .nav-btn:hover {
+      background: #1e293b;
+      border-color: var(--blue);
+    }
+    .carousel-track {
+      display: flex;
+      gap: 28px;
+      overflow-x: auto;
+      padding: 48px calc(50% - 170px);
+      scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%);
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
     .frame-card {
+      flex: 0 0 340px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 16px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      will-change: transform, opacity;
+      transition: box-shadow 0.35s ease, border-color 0.35s ease;
+      cursor: pointer;
+    }
+    .frame-card.is-center {
+      z-index: 2;
+      border-color: var(--blue);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.6);
     }
     .frame-card img {
       width: 100%;
@@ -239,9 +295,115 @@ def dashboard():
     <div class="stat-card"><div class="stat-label">Avg Score</div><div id="avgScore" class="stat-val">0</div></div>
   </div>
 
-  <div id="framesContainer" class="grid"></div>
+  <div class="carousel-toolbar">
+    <div id="carouselCounter" class="badge">00 / 00</div>
+    <div class="carousel-controls">
+      <button id="prevBtn" class="nav-btn" type="button">‹ Prev</button>
+      <button id="nextBtn" class="nav-btn" type="button">Next ›</button>
+      <button id="autoBtn" class="nav-btn" type="button">Pause Auto</button>
+    </div>
+  </div>
+
+  <div id="framesContainer" class="carousel-track"></div>
 
   <script>
+    let lastSignature = '';
+    let activeIndex = 0;
+    let isAutoPlaying = true;
+    let isHovered = false;
+
+    function getCards() {
+      return Array.from(document.querySelectorAll('#framesContainer .frame-card'));
+    }
+
+    let scrollAnimId = null;
+
+    function updateCenterCard() {
+      const container = document.getElementById('framesContainer');
+      const cards = getCards();
+      if (!cards.length) {
+        document.getElementById('carouselCounter').textContent = '00 / 00';
+        return;
+      }
+      const centerX = container.scrollLeft + container.clientWidth / 2;
+      let closestIdx = 0;
+      let minDist = Infinity;
+
+      cards.forEach((card, idx) => {
+        const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+        const dist = Math.abs(centerX - cardCenter);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+        // Smoothly interpolate scale (0.86..1.08) and opacity (0.55..1.0)
+        const ratio = Math.min(dist / 360, 1);
+        const eased = 1 - Math.pow(ratio, 1.5);
+        const scale = 0.86 + eased * 0.22;
+        const opacity = 0.55 + eased * 0.45;
+        card.style.transform = `scale(${scale.toFixed(3)})`;
+        card.style.opacity = opacity.toFixed(3);
+      });
+
+      activeIndex = closestIdx;
+      cards.forEach((card, idx) => card.classList.toggle('is-center', idx === closestIdx));
+      const pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('carouselCounter').textContent = `${pad(closestIdx + 1)} / ${pad(cards.length)}`;
+    }
+
+    function scrollToCard(index, duration = 650) {
+      const container = document.getElementById('framesContainer');
+      const cards = getCards();
+      if (!cards.length) return;
+      const wrapped = ((index % cards.length) + cards.length) % cards.length;
+      const target = cards[wrapped];
+      const targetLeft = target.offsetLeft - (container.clientWidth - target.offsetWidth) / 2;
+
+      if (scrollAnimId) cancelAnimationFrame(scrollAnimId);
+      const startLeft = container.scrollLeft;
+      const delta = targetLeft - startLeft;
+      if (Math.abs(delta) < 1 || duration <= 0) {
+        container.scrollLeft = targetLeft;
+        updateCenterCard();
+        return;
+      }
+
+      const startTime = performance.now();
+      const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        container.scrollLeft = startLeft + delta * easeInOutCubic(progress);
+        updateCenterCard();
+        if (progress < 1) {
+          scrollAnimId = requestAnimationFrame(step);
+        } else {
+          scrollAnimId = null;
+        }
+      }
+      scrollAnimId = requestAnimationFrame(step);
+    }
+
+    const containerEl = document.getElementById('framesContainer');
+    containerEl.addEventListener('scroll', () => window.requestAnimationFrame(updateCenterCard));
+    containerEl.addEventListener('mouseenter', () => { isHovered = true; });
+    containerEl.addEventListener('mouseleave', () => { isHovered = false; });
+    window.addEventListener('resize', updateCenterCard);
+
+    document.getElementById('prevBtn').addEventListener('click', () => scrollToCard(activeIndex - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => scrollToCard(activeIndex + 1));
+    document.getElementById('autoBtn').addEventListener('click', (e) => {
+      isAutoPlaying = !isAutoPlaying;
+      e.target.textContent = isAutoPlaying ? 'Pause Auto' : 'Resume Auto';
+    });
+
+    setInterval(() => {
+      if (isAutoPlaying && !isHovered && getCards().length > 1) {
+        scrollToCard(activeIndex + 1);
+      }
+    }, 3000);
+
     async function refreshDashboard() {
       try {
         const [healthRes, statsRes, framesRes] = await Promise.all([
@@ -254,7 +416,7 @@ def dashboard():
         const framesData = await framesRes.json();
 
         document.getElementById('modeBadge').textContent =
-          `AI Mode: ${health.ai_mode} (${health.model})`;
+          `AI Mode: ${health.ai_mode} (${health.model}) · Storage: ${health.storage}`;
         document.getElementById('totalFrames').textContent = stats.total_frames;
         document.getElementById('cleanFrames').textContent = stats.clean_frames;
         document.getElementById('attentionFrames').textContent = stats.attention_frames;
@@ -262,13 +424,20 @@ def dashboard():
 
         const container = document.getElementById('framesContainer');
         if (!framesData.frames.length) {
+          lastSignature = '';
           container.className = '';
           container.innerHTML = '<div class="empty">No frames received yet. Start <code>capture.py</code> or POST an image to <code>/api/v1/frames/analyze</code>.</div>';
+          updateCenterCard();
           return;
         }
-        container.className = 'grid';
-        container.innerHTML = framesData.frames.map(f => `
-          <div class="frame-card">
+
+        const signature = framesData.frames.map(f => f.id).join(',');
+        if (signature === lastSignature) return;
+        lastSignature = signature;
+
+        container.className = 'carousel-track';
+        container.innerHTML = framesData.frames.map((f, idx) => `
+          <div class="frame-card" onclick="scrollToCard(${idx})">
             <img src="${f.image_url}" alt="${f.camera_id}" />
             <div class="frame-body">
               <div class="row">
@@ -281,6 +450,11 @@ def dashboard():
             </div>
           </div>
         `).join('');
+
+        requestAnimationFrame(() => {
+          scrollToCard(Math.min(activeIndex, framesData.frames.length - 1));
+          updateCenterCard();
+        });
       } catch (err) {
         console.error('Dashboard refresh error:', err);
       }

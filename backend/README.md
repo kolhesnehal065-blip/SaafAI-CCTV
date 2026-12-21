@@ -20,9 +20,10 @@ A lightweight FastAPI backend that receives captured CCTV images from `../captur
    pip install -r requirements.txt
    ```
 
-2. (Optional) Enable real Gemini Vision AI:
-   - Copy `.env.example` to `.env`
-   - Set `GEMINI_API_KEY=your_api_key_here`
+2. (Optional) Enable real Gemini Vision AI & Cloudinary storage:
+   - Create `.env` inside `backend/`
+   - Set `GEMINI_API_KEY=your_api_key_here` for Gemini Vision
+   - Set `CLOUDINARY_URL=cloudinary://API_KEY:API_SECRET@CLOUD_NAME` (or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) to store uploaded frames on Cloudinary instead of local disk
 
 3. Start the backend server:
    ```powershell
