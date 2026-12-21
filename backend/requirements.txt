@@ -4,3 +4,4 @@ python-multipart>=0.0.9
 python-dotenv>=1.0.0
 google-genai>=1.0.0
 cloudinary>=1.41.0
+opencv-python-headless>=4.10.0

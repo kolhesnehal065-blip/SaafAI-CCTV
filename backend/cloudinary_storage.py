@@ -1,6 +1,7 @@
 from io import BytesIO
 import os
-from typing import Optional
+import re
+from typing import Dict, Optional
 
 
 def is_cloudinary_configured() -> bool:
@@ -14,6 +15,12 @@ def is_cloudinary_configured() -> bool:
 
 
 def _configure_cloudinary() -> None:
+    if not is_cloudinary_configured():
+        raise RuntimeError(
+            "Cloudinary is not configured. Set CLOUDINARY_URL or "
+            "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env."
+        )
+
     import cloudinary
 
     cloudinary_url = os.getenv("CLOUDINARY_URL", "").strip()
@@ -28,16 +35,29 @@ def _configure_cloudinary() -> None:
         )
 
 
+def _sanitize_segment(value: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "-", (value or "").strip()).strip("-.")
+    return cleaned or fallback
+
+
 def upload_image_to_cloudinary(
     image_bytes: bytes,
     public_id: str,
+    company_id: str = "default",
+    camera_id: str = "cam",
     folder: Optional[str] = None,
-) -> str:
-    """Upload image bytes to Cloudinary and return the HTTPS secure_url."""
+) -> Dict[str, str]:
+    """Upload image bytes directly to Cloudinary under <base>/<company_id>/<camera_id>.
+
+    Returns a dict with ``secure_url`` and ``public_id``.
+    """
     import cloudinary.uploader
 
     _configure_cloudinary()
-    target_folder = (folder or os.getenv("CLOUDINARY_FOLDER", "saafai-cctv")).strip()
+    base_folder = (folder or os.getenv("CLOUDINARY_FOLDER", "saafai-cctv")).strip().strip("/")
+    safe_company = _sanitize_segment(company_id, "default")
+    safe_camera = _sanitize_segment(camera_id, "camera")
+    target_folder = f"{base_folder}/{safe_company}/{safe_camera}"
 
     result = cloudinary.uploader.upload(
         BytesIO(image_bytes),
@@ -46,4 +66,17 @@ def upload_image_to_cloudinary(
         overwrite=True,
         resource_type="image",
     )
-    return str(result["secure_url"])
+    return {
+        "secure_url": str(result["secure_url"]),
+        "public_id": str(result["public_id"]),
+    }
+
+
+def delete_image_from_cloudinary(public_id: str) -> None:
+    """Delete an image from Cloudinary by public_id (best effort)."""
+    if not public_id or not is_cloudinary_configured():
+        return
+    import cloudinary.uploader
+
+    _configure_cloudinary()
+    cloudinary.uploader.destroy(public_id, resource_type="image")

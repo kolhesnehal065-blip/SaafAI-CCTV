@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaafAI CCTV — Operations Center</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0e1525;
+      --surface-2: #141e33;
+      --border: #1e2d4a;
+      --border-hover: #334d7a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #0f1b33 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+    }
+    .app-shell {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    /* Top Command Bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 14px 20px;
+      background: rgba(14, 21, 37, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .status-pill.ok { border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .status-pill.warn { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+
+    select, input {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--border-hover); background: #1a2742; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-strong), #2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.15); }
+    .btn-sm { padding: 5px 10px; font-size: 0.76rem; border-radius: 8px; }
+
+    /* Banner */
+    .alert-banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 0.86rem;
+      margin-bottom: 18px;
+    }
+    .alert-banner.visible { display: block; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.75rem; font-weight: 700; margin-top: 6px; font-family: var(--mono); }
+
+    /* Section Headers */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 24px 0 14px;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .layout-group {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .layout-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .layout-btn.active { background: var(--surface-2); color: var(--text); }
+
+    /* Camera Grid */
+    .camera-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .camera-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .camera-grid.cols-1 { grid-template-columns: 1fr; }
+    @media (max-width: 1024px) {
+      .camera-grid, .camera-grid.cols-3 { grid-template-columns: 1fr; }
+    }
+
+    .cam-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.2s;
+    }
+    .cam-card:hover { border-color: var(--border-hover); }
+
+    .cam-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #03060c;
+      overflow: hidden;
+    }
+    .cam-viewport img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .cam-overlay-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(7, 11, 20, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.74rem;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1.8s infinite; }
+    .dot.connecting, .dot.reconnecting { background: var(--yellow); }
+    .dot.offline { background: var(--red); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .cam-offline-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(7, 11, 20, 0.84);
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 16px;
+    }
+    .cam-offline-layer.hidden { display: none; }
+
+    .cam-meta {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cam-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cam-title { font-weight: 700; font-size: 0.96rem; }
+    .cam-url {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .cam-schedule {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      background: var(--surface-2);
+      padding: 7px 10px;
+      border-radius: 8px;
+    }
+    .cam-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Captured Frames Gallery */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .frames-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .frame-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .frame-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .frame-card img {
+      width: 100%;
+      height: 185px;
+      object-fit: cover;
+      background: #03060c;
+      display: block;
+    }
+    .frame-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-family: var(--mono);
+    }
+    .pill.clean { background: rgba(16, 185, 129, 0.15); color: var(--green); }
+    .pill.needs_attention { background: rgba(245, 158, 11, 0.15); color: var(--yellow); }
+    .pill.critical { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+
+    .issues { display: flex; flex-wrap: wrap; gap: 5px; }
+    .issue-tag {
+      background: var(--surface-2);
+      color: #fca5a5;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+    }
+    .empty-state {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 36px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal.wide { max-width: 820px; }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-head h3 { margin: 0; font-size: 1.08rem; }
+    .form-grid { display: grid; gap: 12px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    .field input { width: 100%; }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .checkbox-row input { width: auto; }
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-hover);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 60;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>SaafAI CCTV Operations Center</h1>
+          <div class="brand-sub">Live RTSP/Stream Ingestion · AI Hygiene Inspection · Cloudinary Archive</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="cloudinaryBadge" class="status-pill">Checking Cloudinary...</span>
+        <span id="aiBadge" class="status-pill">AI: ...</span>
+        <select id="companyFilter" aria-label="Filter by Company">
+          <option value="">All Companies</option>
+        </select>
+        <button id="addCameraBtn" class="btn btn-primary" type="button">+ Add Camera</button>
+      </div>
+    </header>
+
+    <div id="cloudinaryBanner" class="alert-banner">
+      <strong>Cloudinary Not Configured:</strong> Local frame storage is disabled. Set <code>CLOUDINARY_URL</code> (or <code>CLOUDINARY_CLOUD_NAME</code>, <code>CLOUDINARY_API_KEY</code>, <code>CLOUDINARY_API_SECRET</code>) in <code>backend/.env</code> to enable screenshot archival.
+    </div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Live Streams</div>
+        <div id="kpiStreams" class="kpi-value">0 / 0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cloudinary Frames</div>
+        <div id="kpiFrames" class="kpi-value">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Cleanliness</div>
+        <div id="kpiScore" class="kpi-value" style="color:var(--green)">0/100</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Attention Alerts</div>
+        <div id="kpiAlerts" class="kpi-value" style="color:var(--yellow)">0</div>
+      </div>
+    </section>
+
+    <div class="section-head">
+      <h2 class="section-title">Live Camera Wall</h2>
+      <div class="layout-group">
+        <button class="layout-btn active" data-cols="2" type="button">2×2 Grid</button>
+        <button class="layout-btn" data-cols="3" type="button">3×3 Grid</button>
+        <button class="layout-btn" data-cols="1" type="button">Focus 1×1</button>
+      </div>
+    </div>
+    <section id="cameraGrid" class="camera-grid">
+      <div class="empty-state">No cameras configured yet. Click <strong>+ Add Camera</strong> to connect an RTSP or HTTP stream.</div>
+    </section>
+
+    <div class="section-head">
+      <h2 class="section-title">Captured Frames (Cloudinary)</h2>
+      <div class="filter-bar">
+        <select id="frameCameraFilter" aria-label="Filter frames by camera">
+          <option value="">All Cameras</option>
+        </select>
+        <select id="frameStatusFilter" aria-label="Filter frames by status">
+          <option value="">All Statuses</option>
+          <option value="clean">Clean</option>
+          <option value="needs_attention">Needs Attention</option>
+          <option value="critical">Critical</option>
+        </select>
+      </div>
+    </div>
+    <section id="framesGrid" class="frames-grid">
+      <div class="empty-state">No captured frames yet.</div>
+    </section>
+  </div>
+
+  <!-- Add / Edit Camera Modal -->
+  <div id="cameraModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="cameraModalTitle">Add Camera Stream</h3>
+        <button class="btn btn-sm" onclick="closeCameraModal()" type="button">✕</button>
+      </div>
+      <form id="cameraForm" class="form-grid">
+        <input type="hidden" id="editCamDbId" />
+        <div class="form-row-2">
+          <div class="field">
+            <label for="fCompanyId">Company ID *</label>
+            <input id="fCompanyId" required placeholder="e.g. pugarch-hq" />
+          </div>
+          <div class="field">
+            <label for="fCameraId">Camera ID *</label>
+            <input id="fCameraId" required placeholder="e.g. cam-lobby-01" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="fName">Camera Name / Location</label>
+          <input id="fName" placeholder="e.g. Main Lobby Entrance" />
+        </div>
+        <div class="field">
+          <label for="fStreamUrl">Stream URL (RTSP / HTTP / MJPEG / Webcam index) *</label>
+          <input id="fStreamUrl" placeholder="rtsp://user:pass@192.168.1.50:554/stream1" />
+        </div>
+        <div class="field">
+          <label for="fInterval">Screenshot &amp; Upload Interval (seconds, min 5)</label>
+          <input id="fInterval" type="number" min="5" max="86400" value="60" required />
+        </div>
+        <div class="form-row-2">
+          <label class="checkbox-row">
+            <input id="fIsActive" type="checkbox" checked /> Stream Active
+          </label>
+          <label class="checkbox-row">
+            <input id="fCaptureEnabled" type="checkbox" checked /> Auto-Capture to Cloudinary
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" onclick="closeCameraModal()" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Camera</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Frame Inspector Lightbox Modal -->
+  <div id="frameModal" class="modal-backdrop">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="frameModalTitle">Frame Details</h3>
+        <button class="btn btn-sm" onclick="closeFrameModal()" type="button">✕</button>
+      </div>
+      <div id="frameModalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let camerasCache = [];
+    let framesCache = [];
+    let selectedCompany = '';
+    let selectedCamera = '';
+    let selectedStatus = '';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3500);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    // Layout switcher
+    document.querySelectorAll('.layout-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.layout-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const grid = document.getElementById('cameraGrid');
+        grid.className = 'camera-grid' + (btn.dataset.cols === '3' ? ' cols-3' : btn.dataset.cols === '1' ? ' cols-1' : '');
+      });
+    });
+
+    document.getElementById('companyFilter').addEventListener('change', e => {
+      selectedCompany = e.target.value;
+      selectedCamera = '';
+      document.getElementById('frameCameraFilter').value = '';
+      refreshAll();
+    });
+    document.getElementById('frameCameraFilter').addEventListener('change', e => {
+      selectedCamera = e.target.value;
+      refreshFrames();
+    });
+    document.getElementById('frameStatusFilter').addEventListener('change', e => {
+      selectedStatus = e.target.value;
+      refreshFrames();
+    });
+
+    // Camera Modal
+    document.getElementById('addCameraBtn').addEventListener('click', () => openCameraModal());
+
+    function openCameraModal(cam = null) {
+      document.getElementById('editCamDbId').value = cam ? cam.id : '';
+      document.getElementById('cameraModalTitle').textContent = cam ? `Edit ${cam.camera_id}` : 'Add Camera Stream';
+      document.getElementById('fCompanyId').value = cam ? cam.company_id : (selectedCompany || '');
+      document.getElementById('fCameraId').value = cam ? cam.camera_id : '';
+      document.getElementById('fName').value = cam ? (cam.name || '') : '';
+      document.getElementById('fStreamUrl').value = '';
+      document.getElementById('fStreamUrl').required = !cam;
+      document.getElementById('fStreamUrl').placeholder = cam
+        ? `Leave blank to keep (${cam.stream_url_masked})`
+        : 'rtsp://user:pass@192.168.1.50:554/stream1';
+      document.getElementById('fInterval').value = cam ? cam.capture_interval_seconds : 60;
+      document.getElementById('fIsActive').checked = cam ? cam.is_active : true;
+      document.getElementById('fCaptureEnabled').checked = cam ? cam.capture_enabled : true;
+      document.getElementById('cameraModal').classList.add('open');
+    }
+
+    function closeCameraModal() {
+      document.getElementById('cameraModal').classList.remove('open');
+    }
+
+    document.getElementById('cameraForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const editId = document.getElementById('editCamDbId').value;
+      const payload = {
+        company_id: document.getElementById('fCompanyId').value.trim(),
+        camera_id: document.getElementById('fCameraId').value.trim(),
+        name: document.getElementById('fName').value.trim(),
+        capture_interval_seconds: parseInt(document.getElementById('fInterval').value, 10),
+        is_active: document.getElementById('fIsActive').checked,
+        capture_enabled: document.getElementById('fCaptureEnabled').checked,
+      };
+      const streamUrl = document.getElementById('fStreamUrl').value.trim();
+      if (streamUrl) payload.stream_url = streamUrl;
+
+      const res = await fetch(editId ? `/api/v1/cameras/${editId}` : '/api/v1/cameras', {
+        method: editId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(`Error: ${data.detail || 'Failed to save camera'}`);
+        return;
+      }
+      closeCameraModal();
+      showToast(editId ? 'Camera updated' : 'Camera added & stream starting');
+      await refreshAll();
+    });
+
+    async function captureNow(camId) {
+      const btn = document.getElementById(`capBtn-${camId}`);
+      if (btn) { btn.disabled = true; btn.textContent = 'Capturing...'; }
+      try {
+        const res = await fetch(`/api/v1/cameras/${camId}/capture`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(`Capture failed: ${data.detail || 'Unknown error'}`);
+        } else {
+          showToast(`Captured ${data.camera_id} -> Cloudinary (${data.cleanliness_score}/100)`);
+          await refreshFrames();
+          await refreshHealthAndStats();
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Capture Now'; }
+      }
+    }
+
+    async function toggleCapture(camId, currentEnabled) {
+      const res = await fetch(`/api/v1/cameras/${camId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ capture_enabled: !currentEnabled }),
+      });
+      if (res.ok) {
+        showToast(!currentEnabled ? 'Auto-capture resumed' : 'Auto-capture paused');
+        refreshCameras();
+      }
+    }
+
+    async function deleteCam(camId, label) {
+      if (!confirm(`Delete camera "${label}"?`)) return;
+      const res = await fetch(`/api/v1/cameras/${camId}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('Camera removed');
+        refreshAll();
+      }
+    }
+
+    function renderCameras(cameras) {
+      const grid = document.getElementById('cameraGrid');
+      if (!cameras.length) {
+        grid.innerHTML = '<div class="empty-state">No cameras configured for this filter. Click <strong>+ Add Camera</strong> to connect a stream.</div>';
+        return;
+      }
+
+      const existingIds = Array.from(grid.querySelectorAll('.cam-card')).map(el => el.dataset.camId).join(',');
+      const incomingIds = cameras.map(c => String(c.id)).join(',');
+
+      if (existingIds !== incomingIds) {
+        grid.innerHTML = cameras.map(cam => `
+          <article class="cam-card" data-cam-id="${cam.id}" id="camCard-${cam.id}">
+            <div class="cam-viewport">
+              <img id="camImg-${cam.id}" src="/api/v1/cameras/${cam.id}/live" alt="${escapeHtml(cam.camera_id)}" />
+              <div class="cam-overlay-top">
+                <span class="hud-pill"><span id="camDot-${cam.id}" class="dot"></span><span id="camStatus-${cam.id}">CONNECTING</span></span>
+                <span class="hud-pill">${escapeHtml(cam.company_id)} · ${escapeHtml(cam.camera_id)}</span>
+              </div>
+              <div id="camOffline-${cam.id}" class="cam-offline-layer hidden">
+                <strong id="camOfflineTitle-${cam.id}">Stream Offline</strong>
+                <span id="camOfflineErr-${cam.id}"></span>
+              </div>
+            </div>
+            <div class="cam-meta">
+              <div class="cam-row">
+                <div class="cam-title" id="camName-${cam.id}">${escapeHtml(cam.name || cam.camera_id)}</div>
+                <span class="pill" id="camLastScore-${cam.id}" style="display:none"></span>
+              </div>
+              <div class="cam-url" id="camUrl-${cam.id}">${escapeHtml(cam.stream_url_masked)}</div>
+              <div class="cam-schedule">
+                <span id="camInterval-${cam.id}">Interval: ${cam.capture_interval_seconds}s</span>
+                <span id="camCountdown-${cam.id}">Next: --</span>
+              </div>
+              <div class="cam-actions">
+                <button id="capBtn-${cam.id}" class="btn btn-primary btn-sm" type="button" onclick="captureNow(${cam.id})">Capture Now</button>
+                <button id="togBtn-${cam.id}" class="btn btn-sm" type="button" onclick="toggleCapture(${cam.id}, ${cam.capture_enabled})">${cam.capture_enabled ? 'Pause Auto' : 'Resume Auto'}</button>
+                <button class="btn btn-sm" type="button" onclick='openCameraModal(${JSON.stringify(cam).replace(/'/g, "&#39;")})'>Edit</button>
+                <button class="btn btn-danger btn-sm" type="button" onclick="deleteCam(${cam.id}, '${escapeHtml(cam.camera_id)}')">Delete</button>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      }
+
+      // Update live telemetry in place without reloading <img>
+      cameras.forEach(cam => {
+        const t = cam.telemetry || {};
+        const dot = document.getElementById(`camDot-${cam.id}`);
+        const statusEl = document.getElementById(`camStatus-${cam.id}`);
+        const offlineLayer = document.getElementById(`camOffline-${cam.id}`);
+        const offlineTitle = document.getElementById(`camOfflineTitle-${cam.id}`);
+        const offlineErr = document.getElementById(`camOfflineErr-${cam.id}`);
+
+        if (dot) dot.className = `dot ${t.status || 'offline'}`;
+        if (statusEl) {
+          const fpsTxt = t.status === 'online' && t.fps ? ` · ${t.fps} FPS` : '';
+          statusEl.textContent = `${(t.status || 'offline').toUpperCase()}${fpsTxt}`;
+        }
+        if (offlineLayer) {
+          const showOverlay = !cam.is_active || t.status === 'offline' || (!t.has_frame && t.status !== 'online');
+          offlineLayer.classList.toggle('hidden', !showOverlay);
+          if (offlineTitle) offlineTitle.textContent = !cam.is_active ? 'Stream Paused' : `Stream ${(t.status || 'offline').toUpperCase()}`;
+          if (offlineErr) offlineErr.textContent = t.last_error || '';
+        }
+
+        const intervalEl = document.getElementById(`camInterval-${cam.id}`);
+        const countdownEl = document.getElementById(`camCountdown-${cam.id}`);
+        const togBtn = document.getElementById(`togBtn-${cam.id}`);
+        if (intervalEl) intervalEl.textContent = `Interval: ${cam.capture_interval_seconds}s`;
+        if (countdownEl) {
+          if (!cam.is_active || !cam.capture_enabled) {
+            countdownEl.textContent = 'Auto-capture paused';
+          } else if (t.next_capture_in !== null && t.next_capture_in !== undefined) {
+            countdownEl.textContent = `Next: ${t.next_capture_in}s`;
+          } else {
+            countdownEl.textContent = 'Waiting for stream...';
+          }
+        }
+        if (togBtn) {
+          togBtn.textContent = cam.capture_enabled ? 'Pause Auto' : 'Resume Auto';
+          togBtn.onclick = () => toggleCapture(cam.id, cam.capture_enabled);
+        }
+      });
+    }
+
+    function openFrameModal(frameId) {
+      const f = framesCache.find(x => x.id === frameId);
+      if (!f) return;
+      document.getElementById('frameModalTitle').textContent = `${f.company_id} / ${f.camera_id} — Score ${f.cleanliness_score}/100`;
+      document.getElementById('frameModalBody').innerHTML = `
+        <img src="${escapeHtml(f.image_url)}" alt="${escapeHtml(f.camera_id)}" style="width:100%;max-height:440px;object-fit:contain;border-radius:12px;background:#03060c;margin-bottom:14px;" />
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <span class="pill ${escapeHtml(f.status)}">${escapeHtml(f.status.replace('_', ' '))} · ${f.cleanliness_score}/100</span>
+          <span class="brand-sub">Captured: ${escapeHtml(f.captured_at)} · Model: ${escapeHtml(f.model_name)}</span>
+        </div>
+        <p style="margin:0 0 10px;line-height:1.5;">${escapeHtml(f.summary)}</p>
+        ${f.issues && f.issues.length ? `<div class="issues" style="margin-bottom:12px;">${f.issues.map(i => `<span class="issue-tag">${escapeHtml(i)}</span>`).join('')}</div>` : ''}
+        <a href="${escapeHtml(f.image_url)}" target="_blank" rel="noopener" class="btn btn-sm">Open Cloudinary URL ↗</a>
+      `;
+      document.getElementById('frameModal').classList.add('open');
+    }
+
+    function closeFrameModal() {
+      document.getElementById('frameModal').classList.remove('open');
+    }
+
+    async function refreshHealthAndStats() {
+      const qs = selectedCompany ? `?company_id=${encodeURIComponent(selectedCompany)}` : '';
+      const [hRes, sRes] = await Promise.all([fetch('/health'), fetch(`/api/v1/stats${qs}`)]);
+      const health = await hRes.json();
+      const stats = await sRes.json();
+
+      const cBadge = document.getElementById('cloudinaryBadge');
+      cBadge.textContent = health.cloudinary_configured ? 'Cloudinary: Connected' : 'Cloudinary: Missing';
+      cBadge.className = `status-pill ${health.cloudinary_configured ? 'ok' : 'warn'}`;
+      document.getElementById('cloudinaryBanner').classList.toggle('visible', !health.cloudinary_configured);
+
+      document.getElementById('aiBadge').textContent = `AI: ${health.ai_mode} (${health.model})`;
+      document.getElementById('kpiStreams').textContent = `${health.active_streams} / ${health.total_cameras}`;
+      document.getElementById('kpiFrames').textContent = stats.total_frames;
+      document.getElementById('kpiScore').textContent = `${stats.avg_score}/100`;
+      document.getElementById('kpiAlerts').textContent = stats.attention_frames;
+
+      const compSelect = document.getElementById('companyFilter');
+      const currentVal = compSelect.value;
+      const options = ['<option value="">All Companies</option>'].concat(
+        (stats.companies || []).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+      );
+      compSelect.innerHTML = options.join('');
+      compSelect.value = currentVal;
+    }
+
+    async function refreshCameras() {
+      const qs = selectedCompany ? `?company_id=${encodeURIComponent(selectedCompany)}` : '';
+      const res = await fetch(`/api/v1/cameras${qs}`);
+      const data = await res.json();
+      camerasCache = data.cameras || [];
+      renderCameras(camerasCache);
+
+      const camFilter = document.getElementById('frameCameraFilter');
+      const prevCam = camFilter.value;
+      camFilter.innerHTML = '<option value="">All Cameras</option>' +
+        camerasCache.map(c => `<option value="${escapeHtml(c.camera_id)}">${escapeHtml(c.company_id)} / ${escapeHtml(c.camera_id)}</option>`).join('');
+      camFilter.value = prevCam;
+    }
+
+    async function refreshFrames() {
+      const params = new URLSearchParams({ limit: '36' });
+      if (selectedCompany) params.set('company_id', selectedCompany);
+      if (selectedCamera) params.set('camera_id', selectedCamera);
+      if (selectedStatus) params.set('status', selectedStatus);
+
+      const res = await fetch(`/api/v1/frames?${params.toString()}`);
+      const data = await res.json();
+      framesCache = data.frames || [];
+
+      const grid = document.getElementById('framesGrid');
+      if (!framesCache.length) {
+        grid.innerHTML = '<div class="empty-state">No captured frames match the current filters.</div>';
+        return;
+      }
+
+      grid.innerHTML = framesCache.map(f => `
+        <div class="frame-card" onclick="openFrameModal(${f.id})">
+          <img src="${escapeHtml(f.image_url)}" alt="${escapeHtml(f.camera_id)}" loading="lazy" />
+          <div class="frame-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:0.88rem;font-family:var(--mono);">${escapeHtml(f.company_id)} / ${escapeHtml(f.camera_id)}</strong>
+              <span class="pill ${escapeHtml(f.status)}">${f.cleanliness_score}/100</span>
+            </div>
+            <div class="brand-sub">${escapeHtml(f.captured_at)}</div>
+            <div style="font-size:0.84rem;line-height:1.4;color:#cbd5e1;">${escapeHtml(f.summary)}</div>
+            ${f.issues && f.issues.length ? `<div class="issues">${f.issues.map(i => `<span class="issue-tag">${escapeHtml(i)}</span>`).join('')}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function refreshAll() {
+      await Promise.all([refreshHealthAndStats(), refreshCameras(), refreshFrames()]);
+    }
+
+    refreshAll();
+    setInterval(refreshCameras, 2000);
+    setInterval(() => { refreshHealthAndStats(); refreshFrames(); }, 6000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite
+storage/
+captured_images/
+.venv/
+venv/
+.env.local
+.vercel
