@@ -527,6 +527,8 @@
       pointer-events: none;
     }
     input, select, textarea {
+      color-scheme: light;
+      caret-color: var(--brand-dark);
       font-family: var(--font);
       font-size: 0.87rem;
       color: var(--text);
@@ -537,6 +539,11 @@
       outline: none;
       transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
+    input:hover, select:hover, textarea:hover {
+      background: #fff;
+      border-color: var(--border-strong);
+    }
+    select { cursor: pointer; }
     input:focus, select:focus, textarea:focus {
       background: #fff;
       border-color: var(--brand);
@@ -3515,6 +3522,12 @@
     $("bulkDeleteBtn").addEventListener("click", deleteBulk);
 
     /* NVR / DVR Camera Manager & URL Builder */
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (s) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
     const BRAND_TEMPLATES = {
       hikvision: [
         { id: "hik_main", label: "RTSP Main Stream (HD)", port: 554, ch: "101", build: (u, p, ip, port, ch) => `rtsp://${u}:${p}@${ip}:${port}/Streaming/Channels/${ch}` },
@@ -3629,13 +3642,18 @@
     async function loadCameras() {
       try {
         const res = await fetch("/api/v1/cameras");
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         camerasCache = data.cameras || [];
         const badge = $("camCountBadge");
         if (badge) badge.textContent = camerasCache.length ? ` (${camerasCache.length})` : "";
         renderCamerasList();
       } catch (err) {
         console.error("Failed to load cameras:", err);
+        const box = $("camerasListBox");
+        if (box) {
+          box.innerHTML = `<div style="color:var(--red);font-size:0.86rem;padding:10px;border:1px solid var(--red-border);border-radius:10px;background:var(--red-soft);">Failed to load cameras: ${escapeHtml(err.message)}</div>`;
+        }
       }
     }
 
