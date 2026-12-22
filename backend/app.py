@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import os
 from pathlib import Path
-import sqlite3
 from typing import Any, AsyncGenerator, Dict, Optional
 import uuid
 
@@ -15,6 +14,7 @@ from pydantic import BaseModel, Field
 from ai_analyzer import analyze_frame
 from cloudinary_storage import is_cloudinary_configured, upload_image_to_cloudinary
 from database import (
+    DuplicateCameraError,
     create_camera,
     delete_camera,
     get_camera,
@@ -117,7 +117,7 @@ async def api_create_camera(payload: CameraCreate):
             is_active=payload.is_active,
             capture_enabled=payload.capture_enabled,
         )
-    except sqlite3.IntegrityError:
+    except DuplicateCameraError:
         raise HTTPException(
             status_code=409,
             detail=f"Camera '{payload.camera_id}' already exists for company '{payload.company_id}'.",
@@ -133,7 +133,7 @@ async def api_update_camera(cam_db_id: int, payload: CameraUpdate):
         raise HTTPException(status_code=404, detail="Camera not found.")
     try:
         updated = update_camera(cam_db_id, payload.model_dump(exclude_unset=True))
-    except sqlite3.IntegrityError:
+    except DuplicateCameraError:
         raise HTTPException(
             status_code=409,
             detail="Another camera with the same company_id and camera_id already exists.",
@@ -311,7 +311,7 @@ def stats(company_id: Optional[str] = Query(default=None)):
     return get_stats(company_id=company_id)
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def dashboard():
     if STATIC_INDEX.exists():
         return HTMLResponse(content=STATIC_INDEX.read_text(encoding="utf-8"))

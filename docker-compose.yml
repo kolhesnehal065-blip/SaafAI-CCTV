@@ -9,8 +9,3 @@ services:
       - "8000:8000"
     env_file:
       - ./backend/.env
-    volumes:
-      - saafai_db:/app/storage
-
-volumes:
-  saafai_db:
