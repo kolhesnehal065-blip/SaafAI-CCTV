@@ -607,12 +607,12 @@ def _pugarch_analyze(
 
     last_error: Optional[Exception] = None
 
-    # Method 1: Upload raw image bytes directly as multipart FormData ("images") with include_boxes=true
+    # Method 1: Upload raw image bytes directly as multipart FormData ("images") with include_boxes=false
     try:
         resp = requests.post(
             endpoint,
             files=[("images", (filename, image_bytes, mime_type or "image/jpeg"))],
-            data={"include_boxes": "true"},
+            data={"include_boxes": "false"},
             headers={"User-Agent": "SaafAI-CCTV/3.0"},
             timeout=30,
         )
@@ -629,7 +629,7 @@ def _pugarch_analyze(
         try:
             resp = requests.post(
                 endpoint,
-                json={"images": [image_url], "include_boxes": True},
+                json={"images": [image_url], "include_boxes": False},
                 headers={
                     "Content-Type": "application/json",
                     "User-Agent": "SaafAI-CCTV/3.0",
@@ -745,7 +745,7 @@ def _saafai_public_analyze(
     camera_id: str,
     mime_type: str = "image/jpeg",
 ) -> Dict[str, Any]:
-    """Score a CCTV frame using saafai-platform /analyze-public with include_boxes=true."""
+    """Score a CCTV frame using saafai-platform /analyze-public with include_boxes=false."""
     import requests
 
     endpoint = os.getenv("SAAFAI_PUBLIC_URL", DEFAULT_SAAFAI_PUBLIC_URL).strip()
@@ -770,7 +770,7 @@ def _saafai_public_analyze(
         },
         files=[("files", (filename, image_bytes, mime_type or "image/jpeg"))],
         data={
-            "include_boxes": "true",
+            "include_boxes": "false",
             "type": analysis_type,
         },
         timeout=90,
@@ -984,7 +984,7 @@ def analyze_frame(
                 )
             raise
 
-    # Default: saafai-platform /analyze-public (with include_boxes=true & real bounding boxes/polygons)
+    # Default: saafai-platform /analyze-public (include_boxes=false)
     try:
         return _saafai_public_analyze(
             image_bytes,
