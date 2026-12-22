@@ -128,11 +128,14 @@
     .brand-logo-wrap {
       display: flex;
       align-items: center;
-      height: 36px;
+      justify-content: center;
+      height: 38px;
+      width: 112px;
+      overflow: hidden;
       flex-shrink: 0;
     }
     .brand-logo {
-      height: 36px;
+      height: 88px;
       width: auto;
       object-fit: contain;
       mix-blend-mode: multiply;
@@ -277,52 +280,52 @@
       display: grid;
       grid-template-columns: auto 1fr;
       align-items: center;
-      gap: 24px;
-      background: linear-gradient(135deg, #ffffff 0%, #f0f5ff 62%, #e6f0ff 100%);
-      border: 1px solid #dbe6fa;
-      border-radius: 24px;
-      padding: 22px 26px;
+      gap: 18px;
+      background: linear-gradient(135deg, #ffffff 0%, #f4f7ff 55%, #e8f0fe 100%);
+      border: 1px solid #d7e3fc;
+      border-radius: 18px;
+      padding: 14px 20px;
       box-shadow: var(--shadow-md);
-      margin-bottom: 22px;
+      margin-bottom: 14px;
       overflow: hidden;
-      animation: fadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: fadeUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .hero::after {
       content: "";
       position: absolute;
-      width: 260px;
-      height: 260px;
+      width: 220px;
+      height: 220px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(47, 102, 208, 0.14) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(47, 102, 208, 0.12) 0%, transparent 70%);
       top: -90px;
-      right: -70px;
+      right: -60px;
       pointer-events: none;
     }
     .hero-mascot-wrap {
       position: relative;
-      width: 126px;
-      height: 126px;
+      width: 82px;
+      height: 82px;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle, #ffffff 48%, rgba(219, 234, 254, 0.7) 100%);
-      border-radius: 26px;
+      background: radial-gradient(circle, #ffffff 52%, rgba(219, 234, 254, 0.75) 100%);
+      border-radius: 20px;
       border: 1px solid #d7e5fb;
-      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.12);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12);
       flex-shrink: 0;
-      padding: 6px;
+      padding: 5px;
     }
     .hero-mascot {
       width: 100%;
       height: 100%;
       object-fit: contain;
       mix-blend-mode: multiply;
-      filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.18));
+      filter: drop-shadow(0 4px 10px rgba(37, 99, 235, 0.18));
       animation: floaty 4.6s ease-in-out infinite;
     }
     @keyframes floaty {
       0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-5px); }
+      50% { transform: translateY(-4px); }
     }
     .hero-content {
       position: relative;
@@ -333,58 +336,62 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.74rem;
+      font-size: 0.68rem;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--brand);
       background: #ffffff;
       border: 1px solid #d2e1fa;
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 999px;
-      margin-bottom: 10px;
+      margin-bottom: 5px;
     }
     .hero-title {
       margin: 0;
       font-family: var(--font-display);
-      font-size: clamp(1.3rem, 2.5vw, 1.85rem);
+      font-size: clamp(1.15rem, 2vw, 1.45rem);
       font-weight: 800;
       letter-spacing: -0.025em;
       color: var(--text);
       line-height: 1.2;
     }
     .hero-sub {
-      margin: 7px 0 16px;
-      font-size: 0.92rem;
+      margin: 3px 0 11px;
+      font-size: 0.84rem;
       color: var(--text-secondary);
-      max-width: 640px;
-      line-height: 1.5;
+      line-height: 1.4;
     }
 
     /* KPI Row */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
     .kpi-card {
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid rgba(203, 213, 225, 0.65);
-      border-radius: 14px;
-      padding: 13px 15px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(203, 213, 225, 0.7);
+      border-radius: 12px;
+      padding: 10px 13px;
       box-shadow: var(--shadow-sm);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
     }
     .kpi-label {
-      font-size: 0.71rem;
+      font-size: 0.68rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-muted);
     }
     .kpi-value {
-      margin-top: 4px;
+      margin-top: 2px;
       font-family: var(--font-display);
-      font-size: 1.45rem;
+      font-size: 1.32rem;
       font-weight: 800;
       letter-spacing: -0.02em;
       color: var(--text);
@@ -393,25 +400,25 @@
     .kpi-value.amber { color: var(--amber); }
     .kpi-value.brand { color: var(--brand); }
     .kpi-foot {
-      margin-top: 2px;
-      font-size: 0.72rem;
+      margin-top: 1px;
+      font-size: 0.7rem;
       color: var(--text-muted);
     }
 
     /* Filter Toolbar */
     .toolbar {
-      background: rgba(255, 255, 255, 0.94);
+      background: rgba(255, 255, 255, 0.95);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px;
+      border-radius: 15px;
+      padding: 11px 14px;
       box-shadow: var(--shadow-sm);
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
-      animation: fadeUp 0.45s 0.06s cubic-bezier(0.22, 1, 0.36, 1) both;
+      gap: 8px;
+      animation: fadeUp 0.4s 0.05s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .toolbar-row {
       display: flex;
@@ -1859,7 +1866,7 @@
         <span class="hero-eyebrow">Smart Hygiene Archive</span>
         <h1 class="hero-title">Captured Frames &amp; Deduction Insights</h1>
         <p class="hero-sub">
-          Inspect AI-scored CCTV snapshots stored on Cloudinary. Select one or multiple frames to edit scores, inspect exact deduction reasons, share reports, or delete.
+          AI-scored CCTV snapshots stored on Cloudinary · click any frame to inspect deductions or share.
         </p>
         <div class="kpi-grid">
           <div class="kpi-card">
