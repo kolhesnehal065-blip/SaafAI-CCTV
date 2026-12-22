@@ -763,17 +763,22 @@
     .bulk-bar .btn-del:hover { background: #be123c; }
 
     /* Modal Backdrop & Dialog */
+    body.modal-open {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
     .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 80;
       background: rgba(11, 18, 32, 0.56);
       backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 18px;
-      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
@@ -783,18 +788,28 @@
       box-shadow: var(--shadow-lg);
       width: 100%;
       max-width: 680px;
-      max-height: 92vh;
+      max-height: 90vh;
+      max-height: 90dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       animation: modalIn 0.18s ease-out;
     }
     .modal.wide { max-width: 820px; }
+    .modal > form {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
     @keyframes modalIn {
       from { opacity: 0; transform: translateY(12px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .modal-header {
+      position: relative;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -808,21 +823,33 @@
       font-family: var(--font-display);
       font-size: 1.08rem;
       font-weight: 800;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .modal-body {
-      padding: 20px;
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 18px 20px;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
       display: flex;
       flex-direction: column;
       gap: 16px;
     }
+    .modal-body > * {
+      flex-shrink: 0;
+    }
     .modal-footer {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: flex-end;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 14px 20px;
+      padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       background: #fcfdff;
     }
@@ -831,9 +858,11 @@
     .detail-image {
       width: 100%;
       max-height: 360px;
-      object-fit: contain;
-      background: #0f172a;
+      object-fit: cover;
+      background: #eef3fb;
       border-radius: 14px;
+      border: 1px solid var(--border);
+      display: block;
     }
     .score-equation {
       display: grid;
@@ -866,6 +895,7 @@
     .eq-box.final.critical .val { color: var(--red); }
 
     .score-progress {
+      flex-shrink: 0;
       height: 10px;
       border-radius: 999px;
       background: var(--red-soft);
@@ -1107,10 +1137,50 @@
       .ded-edit-item { grid-template-columns: 1fr 1fr; }
       .ded-edit-item .reason-input { grid-column: 1 / -1; }
       .ded-edit-item .loc-input { grid-column: 1 / 2; }
-      .modal-backdrop { padding: 0; align-items: flex-end; }
+      .modal-backdrop {
+        padding: 0;
+        align-items: flex-end;
+      }
       .modal {
         border-radius: 22px 22px 0 0;
-        max-height: 94vh;
+        max-height: 88vh;
+        max-height: 88dvh;
+        width: 100%;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+      }
+      .modal-header {
+        padding: 20px 16px 12px;
+      }
+      .modal-header::before {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 38px;
+        height: 4px;
+        border-radius: 999px;
+        background: #cbd5e1;
+      }
+      .modal-body {
+        padding: 14px 16px 18px;
+        gap: 14px;
+      }
+      .detail-image {
+        max-height: 220px;
+      }
+      .modal-footer {
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .modal-footer .btn,
+      .modal-footer a.btn {
+        width: 100%;
+        margin-right: 0 !important;
       }
       .toolbar-meta { margin-left: 0; width: 100%; justify-content: space-between; }
       .score-equation { gap: 6px; }
@@ -1396,8 +1466,12 @@
 
     function formatTime(iso) {
       if (!iso) return "";
-      const d = new Date(iso);
-      if (Number.isNaN(d.getTime())) return String(iso);
+      const raw = String(iso).trim();
+      const compact = raw.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/);
+      const d = compact
+        ? new Date(Date.UTC(+compact[1], +compact[2] - 1, +compact[3], +compact[4], +compact[5], +compact[6]))
+        : new Date(raw);
+      if (Number.isNaN(d.getTime())) return raw;
       return d.toLocaleString(undefined, {
         month: "short", day: "numeric", year: "numeric",
         hour: "2-digit", minute: "2-digit",
@@ -1412,16 +1486,42 @@
       setTimeout(() => el.remove(), 3200);
     }
 
-    function openModal(id) { $(id).classList.add("open"); }
-    function closeModal(id) { $(id).classList.remove("open"); }
+    function syncBodyScrollLock() {
+      const anyOpen = document.querySelector(".modal-backdrop.open") !== null;
+      document.body.classList.toggle("modal-open", anyOpen);
+    }
+
+    function openModal(id) {
+      const el = $(id);
+      if (!el) return;
+      el.classList.add("open");
+      const body = el.querySelector(".modal-body");
+      if (body) body.scrollTop = 0;
+      syncBodyScrollLock();
+    }
+    function closeModal(id) {
+      const el = $(id);
+      if (!el) return;
+      el.classList.remove("open");
+      syncBodyScrollLock();
+    }
 
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
     });
     document.querySelectorAll(".modal-backdrop").forEach((bd) => {
       bd.addEventListener("click", (e) => {
-        if (e.target === bd) bd.classList.remove("open");
+        if (e.target === bd) {
+          bd.classList.remove("open");
+          syncBodyScrollLock();
+        }
       });
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach((bd) => bd.classList.remove("open"));
+        syncBodyScrollLock();
+      }
     });
 
     function getDeductions(frame) {
