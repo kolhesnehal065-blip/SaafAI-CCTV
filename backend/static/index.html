@@ -1921,6 +1921,7 @@
         </select>
         <select id="aiFilter" aria-label="Filter by AI mode">
           <option value="">All AI Modes</option>
+          <option value="pugarch_c_score">Pugarch C-Score</option>
           <option value="gemini_vision">Gemini Vision (Exact)</option>
           <option value="mock_demo">Demo AI</option>
         </select>
@@ -2512,7 +2513,12 @@
         const res = await fetch("/health");
         if (!res.ok) return;
         const data = await res.json();
-        const aiText = data.ai_mode === "gemini_vision" ? `Gemini (${data.model})` : "Demo AI";
+        const aiText =
+          data.ai_mode === "pugarch_c_score"
+            ? "Pugarch C-Score"
+            : data.ai_mode === "gemini_vision"
+              ? `Gemini (${data.model})`
+              : "Demo AI";
         $("aiPill").innerHTML = `<span class="dot"></span><span>${esc(aiText)}</span>`;
         if (data.cloudinary_configured) {
           $("storagePill").className = "pill-status hide-sm";
@@ -3118,8 +3124,8 @@
 
         ${isEstimated ? `
           <div class="demo-ai-banner">
-            <span><strong>Approximate zones shown:</strong> ${f.ai_mode === "mock_demo" ? "This frame was scored by Demo AI (not real Vision AI)." : "No exact bounding boxes saved yet."} Run Gemini Vision to pinpoint exact litter locations.</span>
-            <button type="button" class="btn btn-sm btn-primary" onclick="reanalyzeFrame(${f.id}, this)">Detect Exact Litter (AI)</button>
+            <span><strong>Approximate zones shown:</strong> ${f.ai_mode === "mock_demo" ? "This frame was scored by Demo AI." : "Pugarch C-Score detects object classes & counts without pixel boxes."} Click to re-score with Pugarch C-Score AI.</span>
+            <button type="button" class="btn btn-sm btn-primary" onclick="reanalyzeFrame(${f.id}, this)">Score with Pugarch AI</button>
           </div>
         ` : ""}
 
@@ -3134,7 +3140,7 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             ${deductions.length ? `<button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>` : ""}
-            <button type="button" class="btn btn-sm" onclick="reanalyzeFrame(${f.id}, this)">Re-analyze (AI)</button>
+            <button type="button" class="btn btn-sm" onclick="reanalyzeFrame(${f.id}, this)">Re-score (AI)</button>
           </div>
         </div>
 

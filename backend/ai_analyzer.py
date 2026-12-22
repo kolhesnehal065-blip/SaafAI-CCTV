@@ -1,7 +1,11 @@
 import hashlib
 import json
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+
+DEFAULT_PUGARCH_SCORING_URL = (
+    "https://pugarch-c-score-776087882401.europe-west1.run.app/predict"
+)
 
 CLEANLINESS_PROMPT = """You are SaafAI, a precision computer-vision CCTV cleanliness & litter inspector.
 Your job is to inspect the image carefully, detect EVERY visible piece of litter, spill, stain, clutter, or overflowing waste bin, pinpoint its EXACT location with a tight bounding box, and score the scene from 0 to 100.
@@ -340,41 +344,222 @@ def _gemini_analyze(image_bytes: bytes, mime_type: str, api_key: str, model_name
     }
 
 
+def _class_to_label(raw_class: str) -> str:
+    return str(raw_class or "object").replace("_", " ").replace("-", " ").strip().title()
+
+
+def _parse_pugarch_item(item: Dict[str, Any], camera_id: str) -> Dict[str, Any]:
+    """Convert a single Pugarch Cloud Run /predict response object into SaafAI format."""
+    if not isinstance(item, dict) or not isinstance(item.get("score"), (int, float)):
+        raise ValueError(f"Invalid Pugarch scoring item: {item!r}")
+
+    raw_score_val = float(item["score"])
+    # Cloud Run returns 0..10 scale; also safely handle 0..100 if ever returned
+    if raw_score_val <= 10.0:
+        score_10 = max(0.0, min(10.0, raw_score_val))
+        score_100 = int(round(score_10 * 10.0))
+    else:
+        score_100 = int(round(max(0.0, min(100.0, raw_score_val))))
+        score_10 = round(score_100 / 10.0, 2)
+
+    score_100 = max(0, min(100, score_100))
+    total_deducted = max(0, 100 - score_100)
+    is_clean = score_100 >= 75
+    status = "clean" if is_clean else ("needs_attention" if score_100 >= 45 else "critical")
+
+    metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+    breakdown = metadata.get("breakdown") if isinstance(metadata.get("breakdown"), list) else []
+
+    issues: List[str] = []
+    score_deductions: List[Dict[str, Any]] = []
+
+    if breakdown:
+        # Compute weighted raw penalty per class so deduction points sum to total_deducted
+        raw_penalties: List[float] = []
+        for entry in breakdown:
+            if not isinstance(entry, dict):
+                raw_penalties.append(0.0)
+                continue
+            count = max(1, int(entry.get("count", 1) or 1))
+            weight = float(entry.get("weight", 1.0) or 0.0)
+            conf = float(entry.get("avg_conf", 1.0) or 0.0)
+            raw_penalties.append(max(0.0, count * weight * conf))
+
+        penalty_sum = sum(raw_penalties)
+        allocated = 0
+
+        for idx, entry in enumerate(breakdown):
+            if not isinstance(entry, dict):
+                continue
+            raw_cls = str(entry.get("class") or "litter")
+            cls_label = _class_to_label(raw_cls)
+            count = max(1, int(entry.get("count", 1) or 1))
+            conf = float(entry.get("avg_conf", 0.0) or 0.0)
+            weight = float(entry.get("weight", 0.0) or 0.0)
+            conf_pct = int(round(conf * 100)) if conf <= 1.0 else int(round(conf))
+
+            if total_deducted == 0:
+                pts = 0
+            elif idx == len(breakdown) - 1:
+                pts = max(1, total_deducted - allocated) if (total_deducted - allocated) > 0 else 0
+            elif penalty_sum > 0:
+                pts = max(1, int(round((raw_penalties[idx] / penalty_sum) * total_deducted)))
+            else:
+                pts = max(1, total_deducted // max(1, len(breakdown)))
+            allocated += pts
+
+            issues.append(f"{count}x {cls_label} ({conf_pct}% conf)")
+            if pts > 0:
+                score_deductions.append({
+                    "category": _guess_category(f"{raw_cls} {cls_label}"),
+                    "reason": (
+                        f"Detected {count}x {cls_label} "
+                        f"({conf_pct}% confidence, penalty weight {weight:.2f})"
+                    ),
+                    "points_deducted": pts,
+                    "severity": _severity_for_points(pts),
+                    "location": "Detected by Pugarch C-Score",
+                    "region": _default_region_for_location(cls_label, idx),
+                })
+
+    if not score_deductions and total_deducted > 0:
+        score_deductions = normalize_score_deductions(None, score_100, issues)
+
+    if issues:
+        summary = (
+            f"Pugarch C-Score: {score_10:.2f}/10 ({score_100}/100) on {camera_id}. "
+            f"Detected {', '.join(issues[:4])}{'...' if len(issues) > 4 else ''}."
+        )
+    else:
+        summary = (
+            f"Pugarch C-Score: {score_10:.2f}/10 ({score_100}/100) on {camera_id}. "
+            f"No litter or waste objects detected."
+        )
+
+    raw_response: Dict[str, Any] = {
+        **item,
+        "score_10": round(score_10, 2),
+        "score_100": score_100,
+        "score_deductions": score_deductions,
+    }
+
+    return {
+        "ai_mode": "pugarch_c_score",
+        "model_name": "pugarch-c-score-v1",
+        "cleanliness_score": score_100,
+        "is_clean": is_clean,
+        "status": status,
+        "issues": issues,
+        "score_deductions": score_deductions,
+        "summary": summary,
+        "raw_response": raw_response,
+    }
+
+
+def _pugarch_analyze(
+    image_bytes: bytes,
+    camera_id: str,
+    mime_type: str = "image/jpeg",
+    image_url: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Score a CCTV frame using the Pugarch Cloud Run /predict endpoint."""
+    import requests
+
+    endpoint = os.getenv("PUGARCH_SCORING_URL", DEFAULT_PUGARCH_SCORING_URL).strip()
+    if not endpoint:
+        raise RuntimeError("PUGARCH_SCORING_URL is empty.")
+
+    ext = "png" if "png" in (mime_type or "").lower() else "jpg"
+    filename = f"{camera_id or 'frame'}.{ext}"
+
+    last_error: Optional[Exception] = None
+
+    # Method 1: Upload raw image bytes directly as multipart FormData ("images")
+    try:
+        resp = requests.post(
+            endpoint,
+            files=[("images", (filename, image_bytes, mime_type or "image/jpeg"))],
+            headers={"User-Agent": "SaafAI-CCTV/3.0"},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, list) or not data:
+            raise ValueError(f"Unexpected /predict response format: {data!r}")
+        return _parse_pugarch_item(data[0], camera_id)
+    except Exception as exc:
+        last_error = exc
+
+    # Method 2: Fallback to JSON URL payload if image_url is available
+    if image_url and str(image_url).startswith(("https://", "http://")):
+        try:
+            resp = requests.post(
+                endpoint,
+                json={"images": [image_url]},
+                headers={
+                    "Content-Type": "application/json",
+                    "User-Agent": "SaafAI-CCTV/3.0",
+                },
+                timeout=20,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if not isinstance(data, list) or not data:
+                raise ValueError(f"Unexpected /predict URL response format: {data!r}")
+            return _parse_pugarch_item(data[0], camera_id)
+        except Exception as exc:
+            last_error = exc
+
+    raise RuntimeError(f"Pugarch C-Score endpoint failed: {last_error}")
+
+
 def analyze_frame(
     image_bytes: bytes,
     camera_id: str,
     mime_type: str = "image/jpeg",
     require_real_ai: bool = False,
+    image_url: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Analyze an uploaded CCTV image using Gemini Vision or the mock demo analyzer."""
-    ai_mode = os.getenv("AI_MODE", "auto").strip().lower()
+    """Analyze a CCTV image using Pugarch C-Score (default), Gemini Vision, or mock demo."""
+    ai_mode = os.getenv("AI_MODE", "pugarch").strip().lower()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
-    if require_real_ai:
-        if not api_key:
-            raise RuntimeError(
-                "GEMINI_API_KEY is not configured. Add it to your environment variables to enable exact AI litter detection."
-            )
-        return _gemini_analyze(image_bytes, mime_type, api_key, model_name)
-
-    if ai_mode == "mock" or (ai_mode == "auto" and not api_key):
+    if ai_mode == "mock" and not require_real_ai:
         return _mock_analyze(image_bytes, camera_id)
 
-    if not api_key:
-        return _mock_analyze(
+    # Explicit Gemini mode (or auto when gemini key is set and pugarch not requested)
+    if ai_mode == "gemini":
+        if not api_key:
+            if require_real_ai:
+                raise RuntimeError("GEMINI_API_KEY is not configured.")
+            return _mock_analyze(
+                image_bytes,
+                camera_id,
+                fallback_reason="GEMINI_API_KEY not set; using mock demo analyzer.",
+            )
+        try:
+            return _gemini_analyze(image_bytes, mime_type, api_key, model_name)
+        except Exception as exc:
+            if not require_real_ai and os.getenv("ALLOW_MOCK_FALLBACK", "true").strip().lower() == "true":
+                return _mock_analyze(image_bytes, camera_id, fallback_reason=f"Gemini error: {exc}")
+            raise
+
+    # Default: Pugarch Cloud Run /predict endpoint (ai_mode in ("pugarch", "auto", "pugarch_c_score", ""))
+    try:
+        return _pugarch_analyze(
             image_bytes,
             camera_id,
-            fallback_reason="GEMINI_API_KEY not set; using mock demo analyzer.",
+            mime_type=mime_type,
+            image_url=image_url,
         )
-
-    try:
-        return _gemini_analyze(image_bytes, mime_type, api_key, model_name)
     except Exception as exc:
+        if require_real_ai:
+            raise RuntimeError(f"Pugarch C-Score failed: {exc}") from exc
         if os.getenv("ALLOW_MOCK_FALLBACK", "true").strip().lower() == "true":
             return _mock_analyze(
                 image_bytes,
                 camera_id,
-                fallback_reason=f"Gemini error: {exc}",
+                fallback_reason=f"Pugarch C-Score error: {exc}",
             )
         raise

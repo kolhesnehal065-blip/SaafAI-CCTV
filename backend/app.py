@@ -123,19 +123,26 @@ def _serialize_camera(cam: Dict[str, Any]) -> Dict[str, Any]:
 
 @app.get("/health")
 def health():
-    api_key_configured = bool(os.getenv("GEMINI_API_KEY", "").strip())
-    ai_mode = os.getenv("AI_MODE", "auto").strip().lower()
-    active_mode = "gemini_vision" if (api_key_configured and ai_mode != "mock") else "mock_demo"
+    ai_mode = os.getenv("AI_MODE", "pugarch").strip().lower()
+    if ai_mode == "mock":
+        active_mode = "mock_demo"
+        model_name = "saafai-mock-v1"
+    elif ai_mode == "gemini" and os.getenv("GEMINI_API_KEY", "").strip():
+        active_mode = "gemini_vision"
+        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    else:
+        active_mode = "pugarch_c_score"
+        model_name = "pugarch-c-score-v1"
     cameras = list_cameras()
     return {
         "status": "ok",
         "ai_mode": active_mode,
-        "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash") if active_mode == "gemini_vision" else "saafai-mock-v1",
+        "model": model_name,
         "storage": "cloudinary" if is_cloudinary_configured() else "unconfigured",
         "cloudinary_configured": is_cloudinary_configured(),
         "total_cameras": len(cameras),
         "stream_workers_enabled": STREAM_WORKERS_ENABLED,
-        "active_streams": stream_manager.active_count(),
+        "active_streams": stream_manager.active_count() if STREAM_WORKERS_ENABLED else 0,
     }
 
 
@@ -354,6 +361,8 @@ async def analyze_uploaded_frame(
         image_bytes,
         camera_id,
         mime_type,
+        False,
+        upload_res["secure_url"],
     )
 
     received_at = datetime.now(timezone.utc).isoformat()
@@ -462,11 +471,12 @@ async def api_reanalyze_frame(frame_id: int):
             existing["camera_id"],
             mime_type,
             True,
+            image_url,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Gemini Vision analysis failed: {exc}")
+        raise HTTPException(status_code=502, detail=f"AI scoring failed: {exc}")
 
     updated = update_frame(
         frame_id,
