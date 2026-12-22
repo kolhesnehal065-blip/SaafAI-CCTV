@@ -124,16 +124,19 @@ def _serialize_camera(cam: Dict[str, Any]) -> Dict[str, Any]:
 
 @app.get("/health")
 def health():
-    ai_mode = os.getenv("AI_MODE", "pugarch").strip().lower()
+    ai_mode = os.getenv("AI_MODE", "saafai").strip().lower()
     if ai_mode == "mock":
         active_mode = "mock_demo"
         model_name = "saafai-mock-v1"
     elif ai_mode == "gemini" and os.getenv("GEMINI_API_KEY", "").strip():
         active_mode = "gemini_vision"
         model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-    else:
+    elif ai_mode in ("pugarch", "pugarch_c_score"):
         active_mode = "pugarch_c_score"
         model_name = "pugarch-c-score-v1"
+    else:
+        active_mode = "saafai_platform"
+        model_name = "saafai-platform-v1"
     cameras = list_cameras()
     return {
         "status": "ok",

@@ -1342,6 +1342,31 @@
       inset: 0;
       pointer-events: none;
     }
+    .anno-poly-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .anno-poly-svg polygon {
+      fill: rgba(225, 29, 72, 0.16);
+      stroke: rgba(225, 29, 72, 0.92);
+      stroke-width: 0.45;
+      transition: fill 0.16s ease, stroke-width 0.16s ease;
+    }
+    .anno-poly-svg polygon.minor {
+      fill: rgba(245, 158, 11, 0.16);
+      stroke: rgba(217, 119, 6, 0.95);
+    }
+    .anno-poly-svg polygon.moderate {
+      fill: rgba(249, 115, 22, 0.18);
+      stroke: rgba(234, 88, 12, 0.95);
+    }
+    .anno-poly-svg polygon.active {
+      fill: rgba(225, 29, 72, 0.3);
+      stroke-width: 0.85;
+    }
     .anno-layer.hidden { display: none; }
     .anno-box {
       position: absolute;
@@ -1957,6 +1982,7 @@
         </select>
         <select id="aiFilter" aria-label="Filter by AI mode">
           <option value="">All AI Modes</option>
+          <option value="saafai_platform">saafAI Platform</option>
           <option value="pugarch_c_score">Pugarch C-Score</option>
           <option value="gemini_vision">Gemini Vision (Exact)</option>
           <option value="mock_demo">Demo AI</option>
@@ -2605,11 +2631,13 @@
         if (!res.ok) return;
         const data = await res.json();
         const aiText =
-          data.ai_mode === "pugarch_c_score"
-            ? "Pugarch C-Score"
-            : data.ai_mode === "gemini_vision"
-              ? `Gemini (${data.model})`
-              : "Demo AI";
+          data.ai_mode === "saafai_platform"
+            ? "saafAI Platform"
+            : data.ai_mode === "pugarch_c_score"
+              ? "Pugarch C-Score"
+              : data.ai_mode === "gemini_vision"
+                ? `Gemini (${data.model})`
+                : "Demo AI";
         $("aiPill").innerHTML = `<span class="dot"></span><span>${esc(aiText)}</span>`;
         if (data.cloudinary_configured) {
           $("storagePill").className = "pill-status hide-sm";
@@ -2946,6 +2974,9 @@
       document.querySelectorAll("#detailBody .anno-box").forEach((el) => {
         el.classList.toggle("active", idx !== null && Number(el.dataset.idx) === idx);
       });
+      document.querySelectorAll("#detailBody .anno-poly-svg polygon").forEach((el) => {
+        el.classList.toggle("active", idx !== null && Number(el.dataset.idx) === idx);
+      });
       document.querySelectorAll("#detailBody .deduction-card").forEach((el) => {
         el.classList.toggle("highlighted", idx !== null && Number(el.dataset.idx) === idx);
       });
@@ -3170,7 +3201,16 @@
       const hasExactBoxes = exactDeductions.length > 0;
       const totalPts100 = deductions.reduce((acc, d) => acc + Math.max(0, Number(d.points_deducted || 0)), 0);
 
-      const annotationsHtml = exactDeductions.map(({ d, idx }) => {
+      const exactPolysHtml = exactDeductions
+        .filter(({ d }) => d.region && Array.isArray(d.region.polygon) && d.region.polygon.length >= 3)
+        .map(({ d, idx }) => {
+          const ptsStr = d.region.polygon.map((p) => `${p[0]},${p[1]}`).join(" ");
+          return `<polygon class="${esc(d.severity || "minor")}" data-idx="${idx}" points="${ptsStr}"></polygon>`;
+        }).join("");
+      const polySvgHtml = exactPolysHtml
+        ? `<svg class="anno-poly-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${exactPolysHtml}</svg>`
+        : "";
+      const annotationsHtml = polySvgHtml + exactDeductions.map(({ d, idx }) => {
         const r = d.region;
         const flipDown = Number(r.y) < 34 ? "flip-down" : "";
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");

@@ -6,6 +6,9 @@ from typing import Any, Dict, List, Optional
 DEFAULT_PUGARCH_SCORING_URL = (
     "https://pugarch-c-score-776087882401.europe-west1.run.app/predict"
 )
+DEFAULT_SAAFAI_PUBLIC_URL = (
+    "https://saafai-platform-m5w27fp7iq-uc.a.run.app/analyze-public"
+)
 
 CLEANLINESS_PROMPT = """You are SaafAI, a precision computer-vision CCTV cleanliness & litter inspector.
 Your job is to inspect the image carefully, detect EVERY visible piece of litter, spill, stain, clutter, or overflowing waste bin, pinpoint its EXACT location with a tight bounding box, and score the scene from 0 to 100.
@@ -644,6 +647,256 @@ def _pugarch_analyze(
     raise RuntimeError(f"Pugarch C-Score endpoint failed: {last_error}")
 
 
+def _parse_bbox_string_or_obj(
+    raw_box: Any,
+    img_w: Optional[int] = None,
+    img_h: Optional[int] = None,
+) -> Optional[Dict[str, Any]]:
+    """Parse saafai-platform bounding_box (JSON/CSV string, list, or dict) into % region."""
+    if raw_box is None:
+        return None
+    parsed = raw_box
+    if isinstance(raw_box, str):
+        txt = raw_box.strip()
+        if not txt:
+            return None
+        try:
+            parsed = json.loads(txt)
+        except Exception:
+            import re
+
+            nums = re.findall(r"-?\d+(?:\.\d+)?", txt)
+            if len(nums) == 4:
+                parsed = [float(n) for n in nums]
+            else:
+                return None
+    return _extract_pugarch_box_region({"bbox": parsed}, img_w, img_h)
+
+
+def _normalize_polygon_pct(
+    raw_poly: Any,
+    img_w: Optional[int] = None,
+    img_h: Optional[int] = None,
+) -> Optional[List[List[float]]]:
+    """Convert polygon pixel points [[x,y], ...] into percentage coordinates [[x%,y%], ...]."""
+    if not isinstance(raw_poly, list) or len(raw_poly) < 3:
+        return None
+    pts: List[List[float]] = []
+    for p in raw_poly:
+        if isinstance(p, (list, tuple)) and len(p) >= 2:
+            try:
+                pts.append([float(p[0]), float(p[1])])
+            except (TypeError, ValueError):
+                return None
+    if len(pts) < 3:
+        return None
+    max_xy = max(max(x, y) for x, y in pts)
+    out: List[List[float]] = []
+    for x, y in pts:
+        if max_xy <= 1.5:
+            px, py = x * 100.0, y * 100.0
+        elif img_w and img_h and max_xy > 1.5:
+            px, py = (x / img_w) * 100.0, (y / img_h) * 100.0
+        else:
+            px, py = x / 10.0, y / 10.0
+        out.append([round(max(0.0, min(100.0, px)), 2), round(max(0.0, min(100.0, py)), 2)])
+    return out
+
+
+def _saafai_public_analyze(
+    image_bytes: bytes,
+    camera_id: str,
+    mime_type: str = "image/jpeg",
+) -> Dict[str, Any]:
+    """Score a CCTV frame using saafai-platform /analyze-public with include_boxes=true."""
+    import requests
+
+    endpoint = os.getenv("SAAFAI_PUBLIC_URL", DEFAULT_SAAFAI_PUBLIC_URL).strip()
+    api_key = (
+        os.getenv("SAAFAI_API_KEY", "").strip()
+        or os.getenv("SAAFAI_PUBLIC_API_KEY", "").strip()
+    )
+    if not api_key:
+        raise RuntimeError(
+            "SAAFAI_API_KEY is not set. Configure it in environment variables to use saafai-platform /analyze-public."
+        )
+
+    analysis_type = os.getenv("SAAFAI_ANALYSIS_TYPE", "general").strip() or "general"
+    ext = "png" if "png" in (mime_type or "").lower() else "jpg"
+    filename = f"{camera_id or 'frame'}.{ext}"
+
+    resp = requests.post(
+        endpoint,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": "SaafAI-CCTV/3.0",
+        },
+        files=[("files", (filename, image_bytes, mime_type or "image/jpeg"))],
+        data={
+            "include_boxes": "true",
+            "type": analysis_type,
+        },
+        timeout=90,
+    )
+    if resp.status_code == 401:
+        raise RuntimeError("saafai-platform returned 401 Unauthorized. Verify SAAFAI_API_KEY.")
+    resp.raise_for_status()
+    data = resp.json()
+
+    if not isinstance(data, dict) or not isinstance(data.get("overall_score"), (int, float)):
+        raise ValueError(f"Unexpected /analyze-public response: {str(data)[:400]}")
+
+    score_10 = max(0.0, min(10.0, float(data["overall_score"])))
+    score_100 = int(round(score_10 * 10.0))
+    total_deducted_100 = max(0, 100 - score_100)
+    threshold = float(data.get("threshold", 7.0) or 7.0)
+    is_clean = score_10 >= threshold
+    status = "clean" if score_10 >= 7.5 else ("needs_attention" if score_10 >= 4.5 else "critical")
+
+    images_arr = data.get("images") if isinstance(data.get("images"), list) else []
+    img_info = images_arr[0] if images_arr and isinstance(images_arr[0], dict) else {}
+    img_w = img_info.get("image_width")
+    img_h = img_info.get("image_height")
+    detections = img_info.get("detections") if isinstance(img_info.get("detections"), list) else []
+    segmentations = img_info.get("segmentations") if isinstance(img_info.get("segmentations"), list) else []
+    score_calc = data.get("score_calculation") if isinstance(data.get("score_calculation"), dict) else {}
+    raw_deductions = score_calc.get("deductions") if isinstance(score_calc.get("deductions"), list) else []
+
+    issues: List[str] = []
+    score_deductions: List[Dict[str, Any]] = []
+
+    # Filter detections to actual defects/issues (exclude benign objects like "Clean Floor Tiles", "Desk", "Chair")
+    benign_types = {"clean", "good", "benign", "neutral", "fixture", "furniture", "object", "infrastructure"}
+    defect_detections: List[Dict[str, Any]] = []
+    for det in detections:
+        if not isinstance(det, dict):
+            continue
+        label_low = str(det.get("label") or "").strip().lower()
+        dtype_low = str(det.get("type") or "").strip().lower()
+        sev_low = str(det.get("severity") or "").strip().lower()
+        has_real_severity = sev_low in ("low", "minor", "moderate", "medium", "high", "major", "critical", "severe")
+        if has_real_severity:
+            defect_detections.append(det)
+        elif label_low.startswith("clean ") or dtype_low in benign_types:
+            continue
+        elif total_deducted_100 > 0:
+            defect_detections.append(det)
+
+    # Primary source: real defect detections with bounding_box / polygon
+    if defect_detections:
+        confs = [max(0.1, float(d.get("confidence", 0.5) or 0.5)) for d in defect_detections]
+        conf_sum = sum(confs) or 1.0
+        allocated = 0
+        for idx, det in enumerate(defect_detections):
+            label = str(det.get("label") or det.get("type") or "Issue").strip()
+            det_type = str(det.get("type") or label).strip()
+            conf = float(det.get("confidence", 0.0) or 0.0)
+            conf_pct = int(round(conf * 100)) if conf <= 1.0 else int(round(conf))
+            severity = str(det.get("severity") or "").strip().lower()
+
+            region = _parse_bbox_string_or_obj(det.get("bounding_box"), img_w, img_h)
+            poly_pct = _normalize_polygon_pct(det.get("polygon"), img_w, img_h)
+            if region is None and poly_pct:
+                xs = [p[0] for p in poly_pct]
+                ys = [p[1] for p in poly_pct]
+                x1, x2 = min(xs), max(xs)
+                y1, y2 = min(ys), max(ys)
+                region = {
+                    "x": round(x1, 1),
+                    "y": round(y1, 1),
+                    "w": round(max(1.0, x2 - x1), 1),
+                    "h": round(max(1.0, y2 - y1), 1),
+                    "estimated": False,
+                }
+            if region is not None and poly_pct:
+                region["polygon"] = poly_pct
+            if region is None:
+                region = _default_region_for_location(label, idx)
+
+            if total_deducted_100 == 0:
+                pts = 0
+            elif idx == len(defect_detections) - 1:
+                pts = max(1, total_deducted_100 - allocated) if (total_deducted_100 - allocated) > 0 else 0
+            else:
+                pts = max(1, int(round((confs[idx] / conf_sum) * total_deducted_100)))
+            allocated += pts
+
+            if severity not in ("minor", "moderate", "major", "critical"):
+                severity = _severity_for_points(pts)
+
+            issues.append(f"{label} ({conf_pct}% conf)")
+            if pts > 0:
+                score_deductions.append({
+                    "category": _guess_category(f"{det_type} {label}"),
+                    "reason": f"{label} detected ({conf_pct}% confidence)",
+                    "points_deducted": pts,
+                    "severity": severity,
+                    "location": det_type if det_type != label else "",
+                    "region": region,
+                })
+
+    # Secondary source: structured score_calculation.deductions when no detections returned
+    elif raw_deductions:
+        for idx, item in enumerate(raw_deductions):
+            if not isinstance(item, dict):
+                continue
+            reason = str(
+                item.get("reason")
+                or item.get("description")
+                or item.get("summary")
+                or item.get("label")
+                or item.get("category")
+                or "Cleanliness deduction"
+            ).strip()
+            raw_pts = item.get("deducted_points", item.get("points", item.get("impact", 0)))
+            try:
+                pts_val = abs(float(raw_pts or 0))
+            except (TypeError, ValueError):
+                pts_val = 0.0
+            pts_100 = int(round(pts_val * 10.0)) if pts_val <= 10.0 else int(round(pts_val))
+            pts_100 = max(1, pts_100) if total_deducted_100 > 0 else 0
+            issues.append(reason)
+            score_deductions.append({
+                "category": _guess_category(f"{item.get('category', '')} {reason}"),
+                "reason": reason,
+                "points_deducted": pts_100,
+                "severity": _severity_for_points(pts_100),
+                "location": str(item.get("category") or ""),
+                "region": _default_region_for_location(reason, idx),
+            })
+    elif total_deducted_100 > 0:
+        score_deductions = normalize_score_deductions(None, score_100, issues)
+
+    summary = str(
+        data.get("public_summary")
+        or img_info.get("scene_analysis")
+        or f"saafAI Platform score: {score_10:.2f}/10 ({data.get('verdict_title') or status})."
+    ).strip()
+
+    raw_response: Dict[str, Any] = {
+        **data,
+        "score_10": round(score_10, 2),
+        "score_100": score_100,
+        "image_width": img_w,
+        "image_height": img_h,
+        "segmentations": segmentations,
+        "detections": detections,
+        "score_deductions": score_deductions,
+    }
+
+    return {
+        "ai_mode": "saafai_platform",
+        "model_name": "saafai-platform-v1",
+        "cleanliness_score": score_100,
+        "is_clean": is_clean,
+        "status": status,
+        "issues": issues,
+        "score_deductions": score_deductions,
+        "summary": summary,
+        "raw_response": raw_response,
+    }
+
+
 def analyze_frame(
     image_bytes: bytes,
     camera_id: str,
@@ -651,15 +904,14 @@ def analyze_frame(
     require_real_ai: bool = False,
     image_url: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Analyze a CCTV image using Pugarch C-Score (default), Gemini Vision, or mock demo."""
-    ai_mode = os.getenv("AI_MODE", "pugarch").strip().lower()
+    """Analyze a CCTV image using saafai-platform (default), Pugarch C-Score, Gemini Vision, or mock."""
+    ai_mode = os.getenv("AI_MODE", "saafai").strip().lower()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
     if ai_mode == "mock" and not require_real_ai:
         return _mock_analyze(image_bytes, camera_id)
 
-    # Explicit Gemini mode (or auto when gemini key is set and pugarch not requested)
     if ai_mode == "gemini":
         if not api_key:
             if require_real_ai:
@@ -676,21 +928,39 @@ def analyze_frame(
                 return _mock_analyze(image_bytes, camera_id, fallback_reason=f"Gemini error: {exc}")
             raise
 
-    # Default: Pugarch Cloud Run /predict endpoint (ai_mode in ("pugarch", "auto", "pugarch_c_score", ""))
+    if ai_mode in ("pugarch", "pugarch_c_score"):
+        try:
+            return _pugarch_analyze(
+                image_bytes,
+                camera_id,
+                mime_type=mime_type,
+                image_url=image_url,
+            )
+        except Exception as exc:
+            if require_real_ai:
+                raise RuntimeError(f"Pugarch C-Score failed: {exc}") from exc
+            if os.getenv("ALLOW_MOCK_FALLBACK", "false").strip().lower() == "true":
+                return _mock_analyze(
+                    image_bytes,
+                    camera_id,
+                    fallback_reason=f"Pugarch C-Score error: {exc}",
+                )
+            raise
+
+    # Default: saafai-platform /analyze-public (with include_boxes=true & real bounding boxes/polygons)
     try:
-        return _pugarch_analyze(
+        return _saafai_public_analyze(
             image_bytes,
             camera_id,
             mime_type=mime_type,
-            image_url=image_url,
         )
     except Exception as exc:
         if require_real_ai:
-            raise RuntimeError(f"Pugarch C-Score failed: {exc}") from exc
+            raise RuntimeError(f"saafai-platform failed: {exc}") from exc
         if os.getenv("ALLOW_MOCK_FALLBACK", "false").strip().lower() == "true":
             return _mock_analyze(
                 image_bytes,
                 camera_id,
-                fallback_reason=f"Pugarch C-Score error: {exc}",
+                fallback_reason=f"saafai-platform error: {exc}",
             )
         raise
