@@ -7,3 +7,4 @@ python -m PyInstaller --noconfirm --onefile --windowed --name SaafAI-Agent agent
 echo.
 echo Build complete! Share: dist\SaafAI-Agent.exe
 pause
+
