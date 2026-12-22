@@ -363,12 +363,27 @@ def update_frame(frame_id: int, updates: Dict[str, Any]) -> Optional[Dict[str, A
         fields.append("issues_json = %s")
         values.append(json.dumps(new_issues))
 
-    if (
+    if "raw_response" in updates and isinstance(updates["raw_response"], dict):
+        raw_obj = dict(updates["raw_response"])
+        raw_obj["score_10"] = round(new_score / 10.0, 2) if "score_10" not in raw_obj else raw_obj["score_10"]
+        raw_obj["score_100"] = new_score
+        if "score_deductions" in updates and updates["score_deductions"] is not None:
+            raw_obj["score_deductions"] = normalize_score_deductions(
+                updates["score_deductions"],
+                new_score,
+                new_issues,
+            )
+        fields.append("raw_response_json = %s")
+        values.append(json.dumps(raw_obj))
+    elif (
         "score_deductions" in updates
         or "issues" in updates
         or "cleanliness_score" in updates
     ):
         raw_obj = existing["raw_response"] if isinstance(existing["raw_response"], dict) else {}
+        raw_obj["score_10"] = round(new_score / 10.0, 2)
+        raw_obj["score_100"] = new_score
+        raw_obj["overall_score"] = round(new_score / 10.0, 2)
         incoming_deductions = updates.get("score_deductions")
         if incoming_deductions is not None:
             raw_obj["score_deductions"] = normalize_score_deductions(

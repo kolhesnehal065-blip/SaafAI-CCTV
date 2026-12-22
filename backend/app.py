@@ -493,6 +493,7 @@ async def api_reanalyze_frame(frame_id: int):
             "summary": analysis["summary"],
             "issues": analysis["issues"],
             "score_deductions": analysis["score_deductions"],
+            "raw_response": analysis.get("raw_response"),
         },
     )
     return updated

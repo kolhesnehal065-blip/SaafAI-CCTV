@@ -1402,20 +1402,22 @@
     }
     .anno-pin {
       position: absolute;
-      top: -11px;
-      left: -10px;
+      top: -10px;
+      left: -8px;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 7px;
+      justify-content: center;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
       border-radius: 999px;
-      font-size: 0.69rem;
+      font-size: 0.65rem;
       font-weight: 800;
       color: #fff;
       background: var(--red);
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
-      animation: pinPulse 2.6s ease-in-out infinite;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
       white-space: nowrap;
+      line-height: 1;
     }
     .anno-box.minor .anno-pin { background: var(--amber); }
     .anno-box.moderate .anno-pin { background: #ea580c; }
@@ -2473,11 +2475,14 @@
     }
 
     function getScore10(frame) {
+      const fromDb = Math.max(0, Math.min(10, Number(frame?.cleanliness_score || 0) / 10));
       const raw = frame && frame.raw_response;
       if (raw && typeof raw === "object" && typeof raw.score_10 === "number" && Number.isFinite(raw.score_10)) {
-        return Math.max(0, Math.min(10, raw.score_10));
+        const s10 = Math.max(0, Math.min(10, raw.score_10));
+        // Guard against stale raw_response.score_10 after manual edit or older re-score
+        if (Math.abs(s10 - fromDb) <= 0.12) return s10;
       }
-      return Math.max(0, Math.min(10, Number(frame?.cleanliness_score || 0) / 10));
+      return fromDb;
     }
 
     function fmt10(val) {
@@ -3139,7 +3144,16 @@
       const exactLbDeductions = deductions
         .map((d, idx) => ({ d, idx }))
         .filter(({ d }) => d.region && !d.region.estimated);
-      $("lightboxAnnoLayer").innerHTML = exactLbDeductions.map(({ d, idx }) => {
+      const exactLbPolysHtml = exactLbDeductions
+        .filter(({ d }) => d.region && Array.isArray(d.region.polygon) && d.region.polygon.length >= 3)
+        .map(({ d, idx }) => {
+          const ptsStr = d.region.polygon.map((p) => `${p[0]},${p[1]}`).join(" ");
+          return `<polygon class="${esc(d.severity || "minor")}" data-idx="${idx}" points="${ptsStr}"></polygon>`;
+        }).join("");
+      const lbPolySvg = exactLbPolysHtml
+        ? `<svg class="anno-poly-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${exactLbPolysHtml}</svg>`
+        : "";
+      $("lightboxAnnoLayer").innerHTML = lbPolySvg + exactLbDeductions.map(({ d, idx }) => {
         const r = d.region;
         const flipDown = Number(r.y) < 34 ? "flip-down" : "";
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
@@ -3147,7 +3161,7 @@
         return `
           <div class="anno-box ${esc(d.severity || "minor")} ai-exact ${flipDown} ${alignClass}"
                style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;">
-            <span class="anno-pin">#${idx + 1} · −${d10}</span>
+            <span class="anno-pin">${idx + 1}</span>
             <div class="anno-tooltip">
               <div class="anno-tip-head">
                 <span>${esc(d.category || "Issue")}</span>
@@ -3222,10 +3236,10 @@
                onmouseenter="setActiveDeduction(${idx})"
                onmouseleave="setActiveDeduction(null)"
                onclick="event.stopPropagation(); setActiveDeduction(${idx});">
-            <span class="anno-pin">#${idx + 1} · −${d10}</span>
+            <span class="anno-pin">${idx + 1}</span>
             <div class="anno-tooltip">
               <div class="anno-tip-head">
-                <span>${esc(d.category || "Issue")} (${esc(d.severity || "minor")})</span>
+                <span>#${idx + 1} · ${esc(d.category || "Issue")}</span>
                 <span class="anno-tip-pts">−${d10} / 10</span>
               </div>
               <div>${esc(d.reason)}</div>

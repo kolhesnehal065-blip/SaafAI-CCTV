@@ -647,38 +647,69 @@ def _pugarch_analyze(
     raise RuntimeError(f"Pugarch C-Score endpoint failed: {last_error}")
 
 
-def _parse_bbox_string_or_obj(
+def _parse_saafai_bbox_yx(
     raw_box: Any,
     img_w: Optional[int] = None,
     img_h: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Parse saafai-platform bounding_box (JSON/CSV string, list, or dict) into % region."""
+    """Parse saafai-platform bounding_box in [ymin, xmin, ymax, xmax] pixel format into % region."""
     if raw_box is None:
         return None
-    parsed = raw_box
+    nums: List[float] = []
     if isinstance(raw_box, str):
-        txt = raw_box.strip()
-        if not txt:
-            return None
+        import re
+
+        found = re.findall(r"-?\d+(?:\.\d+)?", raw_box)
+        if len(found) == 4:
+            nums = [float(n) for n in found]
+    elif isinstance(raw_box, (list, tuple)) and len(raw_box) == 4:
         try:
-            parsed = json.loads(txt)
-        except Exception:
-            import re
+            nums = [float(n) for n in raw_box]
+        except (TypeError, ValueError):
+            return None
+    elif isinstance(raw_box, dict):
+        if all(k in raw_box for k in ("ymin", "xmin", "ymax", "xmax")):
+            nums = [float(raw_box[k]) for k in ("ymin", "xmin", "ymax", "xmax")]
+        elif all(k in raw_box for k in ("y1", "x1", "y2", "x2")):
+            nums = [float(raw_box[k]) for k in ("y1", "x1", "y2", "x2")]
+    if len(nums) != 4:
+        return None
 
-            nums = re.findall(r"-?\d+(?:\.\d+)?", txt)
-            if len(nums) == 4:
-                parsed = [float(n) for n in nums]
-            else:
-                return None
-    return _extract_pugarch_box_region({"bbox": parsed}, img_w, img_h)
+    y1, x1, y2, x2 = nums
+    max_val = max(y1, x1, y2, x2)
+    if max_val <= 1.5:
+        y1_p, x1_p, y2_p, x2_p = y1 * 100.0, x1 * 100.0, y2 * 100.0, x2 * 100.0
+    elif img_w and img_h:
+        # saafai-platform returns [ymin, xmin, ymax, xmax] in pixels where y in [0..H], x in [0..W].
+        # Verify order just in case a future revision flips to [xmin, ymin, xmax, ymax].
+        looks_yx = (max(y1, y2) <= img_h * 1.05 and max(x1, x2) <= img_w * 1.05)
+        looks_xy = (max(y1, y2) <= img_w * 1.05 and max(x1, x2) <= img_h * 1.05)
+        if looks_yx:
+            y1_p, y2_p = (y1 / img_h) * 100.0, (y2 / img_h) * 100.0
+            x1_p, x2_p = (x1 / img_w) * 100.0, (x2 / img_w) * 100.0
+        elif looks_xy:
+            x1_p, x2_p = (y1 / img_w) * 100.0, (y2 / img_w) * 100.0
+            y1_p, y2_p = (x1 / img_h) * 100.0, (x2 / img_h) * 100.0
+        else:
+            return None
+    else:
+        y1_p, x1_p, y2_p, x2_p = [v / 10.0 for v in (y1, x1, y2, x2)]
+
+    if x2_p <= x1_p or y2_p <= y1_p:
+        return None
+    x = round(max(0.0, min(98.5, x1_p)), 1)
+    y = round(max(0.0, min(98.5, y1_p)), 1)
+    w = round(max(1.5, min(100.0 - x, x2_p - x1_p)), 1)
+    h = round(max(1.5, min(100.0 - y, y2_p - y1_p)), 1)
+    return {"x": x, "y": y, "w": w, "h": h, "estimated": False}
 
 
-def _normalize_polygon_pct(
+def _normalize_saafai_polygon_yx_pct(
     raw_poly: Any,
     img_w: Optional[int] = None,
     img_h: Optional[int] = None,
 ) -> Optional[List[List[float]]]:
-    """Convert polygon pixel points [[x,y], ...] into percentage coordinates [[x%,y%], ...]."""
+    """Convert saafai-platform polygon [[y, x], ...] pixels into [[x%, y%], ...] for SVG."""
     if not isinstance(raw_poly, list) or len(raw_poly) < 3:
         return None
     pts: List[List[float]] = []
@@ -690,15 +721,21 @@ def _normalize_polygon_pct(
                 return None
     if len(pts) < 3:
         return None
-    max_xy = max(max(x, y) for x, y in pts)
+    max_first = max(p[0] for p in pts)
+    max_second = max(p[1] for p in pts)
+    max_any = max(max_first, max_second)
+
     out: List[List[float]] = []
-    for x, y in pts:
-        if max_xy <= 1.5:
-            px, py = x * 100.0, y * 100.0
-        elif img_w and img_h and max_xy > 1.5:
-            px, py = (x / img_w) * 100.0, (y / img_h) * 100.0
+    for a, b in pts:
+        if max_any <= 1.5:
+            py, px = a * 100.0, b * 100.0
+        elif img_w and img_h:
+            if max_first <= img_h * 1.05 and max_second <= img_w * 1.05:
+                py, px = (a / img_h) * 100.0, (b / img_w) * 100.0
+            else:
+                px, py = (a / img_w) * 100.0, (b / img_h) * 100.0
         else:
-            px, py = x / 10.0, y / 10.0
+            py, px = a / 10.0, b / 10.0
         out.append([round(max(0.0, min(100.0, px)), 2), round(max(0.0, min(100.0, py)), 2)])
     return out
 
@@ -794,8 +831,8 @@ def _saafai_public_analyze(
             conf_pct = int(round(conf * 100)) if conf <= 1.0 else int(round(conf))
             severity = str(det.get("severity") or "").strip().lower()
 
-            region = _parse_bbox_string_or_obj(det.get("bounding_box"), img_w, img_h)
-            poly_pct = _normalize_polygon_pct(det.get("polygon"), img_w, img_h)
+            region = _parse_saafai_bbox_yx(det.get("bounding_box"), img_w, img_h)
+            poly_pct = _normalize_saafai_polygon_yx_pct(det.get("polygon"), img_w, img_h)
             if region is None and poly_pct:
                 xs = [p[0] for p in poly_pct]
                 ys = [p[1] for p in poly_pct]
