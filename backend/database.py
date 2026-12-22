@@ -352,7 +352,7 @@ def update_frame(frame_id: int, updates: Dict[str, Any]) -> Optional[Dict[str, A
         fields.append("status = %s")
         values.append(derived_status)
 
-    for str_key in ("company_id", "camera_id", "summary"):
+    for str_key in ("company_id", "camera_id", "summary", "ai_mode", "model_name"):
         if str_key in updates and updates[str_key] is not None:
             fields.append(f"{str_key} = %s")
             values.append(str(updates[str_key]).strip())

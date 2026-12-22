@@ -95,6 +95,7 @@ class ScoreDeductionItem(BaseModel):
     points_deducted: int = Field(..., ge=1, le=100)
     severity: Optional[str] = Field(default=None, max_length=24)
     location: str = Field(default="Camera frame", max_length=120)
+    region: Optional[Dict[str, Any]] = None
 
 
 class FrameUpdate(BaseModel):
@@ -427,6 +428,59 @@ def api_update_frame(frame_id: int, payload: FrameUpdate):
             for d in payload.score_deductions or []
         ]
     updated = update_frame(frame_id, updates)
+    return updated
+
+
+@app.post("/api/v1/frames/{frame_id}/reanalyze")
+async def api_reanalyze_frame(frame_id: int):
+    existing = get_frame(frame_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Frame not found")
+    image_url = str(existing.get("image_url") or "").strip()
+    if not image_url.startswith(("https://", "http://")):
+        raise HTTPException(status_code=400, detail="Frame does not have a valid image URL.")
+
+    import requests
+
+    def _download() -> tuple[bytes, str]:
+        resp = requests.get(image_url, timeout=20)
+        resp.raise_for_status()
+        ctype = resp.headers.get("Content-Type", "image/jpeg").split(";")[0].strip()
+        if not ctype.startswith("image/"):
+            ctype = "image/jpeg"
+        return resp.content, ctype
+
+    try:
+        image_bytes, mime_type = await asyncio.to_thread(_download)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to download frame image: {exc}")
+
+    try:
+        analysis = await asyncio.to_thread(
+            analyze_frame,
+            image_bytes,
+            existing["camera_id"],
+            mime_type,
+            True,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Gemini Vision analysis failed: {exc}")
+
+    updated = update_frame(
+        frame_id,
+        {
+            "ai_mode": analysis["ai_mode"],
+            "model_name": analysis["model_name"],
+            "cleanliness_score": analysis["cleanliness_score"],
+            "is_clean": analysis["is_clean"],
+            "status": analysis["status"],
+            "summary": analysis["summary"],
+            "issues": analysis["issues"],
+            "score_deductions": analysis["score_deductions"],
+        },
+    )
     return updated
 
 

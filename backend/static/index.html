@@ -1007,8 +1007,30 @@
       right: 0;
       transform: translateX(0) translateY(4px);
     }
-    .anno-box:hover .anno-tooltip,
-    .anno-box.active .anno-tooltip {
+    .anno-box.ai-exact {
+      border-style: solid;
+      border-color: rgba(225, 29, 72, 0.92);
+      box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.72) inset, 0 4px 14px rgba(225, 29, 72, 0.2);
+    }
+    .anno-box.ai-exact.minor {
+      border-color: rgba(217, 119, 6, 0.95);
+    }
+    .demo-ai-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      font-size: 0.79rem;
+      line-height: 1.4;
+    }
+    .anno-box.active .anno-tooltip,
+    .anno-box:hover .anno-tooltip {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
@@ -2016,6 +2038,27 @@
       btn.textContent = hidden ? "Show Annotations" : "Hide Annotations";
     }
 
+    async function reanalyzeFrame(id, btn) {
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Detecting...";
+      }
+      try {
+        const res = await fetch(`/api/v1/frames/${id}/reanalyze`, { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "AI re-analysis failed.");
+        showToast(`Exact AI scan done: ${data.cleanliness_score}/100`, "success");
+        await loadFrames();
+        openDetail(id);
+      } catch (err) {
+        showToast(err.message, "error");
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Detect Exact Litter (AI)";
+        }
+      }
+    }
+
     function openDetail(id) {
       const f = state.frames.find((x) => x.id === id);
       if (!f) return;
@@ -2024,14 +2067,16 @@
       const barColor = f.status === "clean" ? "#059669" : f.status === "needs_attention" ? "#d97706" : "#e11d48";
       const capturedText = formatTime(f.captured_at || f.received_at) || "Unknown time";
       const modelText = f.model_name || f.ai_mode || "AI";
+      const isEstimated = f.ai_mode === "mock_demo" || deductions.some((d) => d.region && d.region.estimated);
 
       const annotationsHtml = deductions.map((d, idx) => {
         const r = d.region || defaultRegionFor(d.location || d.reason, idx);
         const flipDown = Number(r.y) < 34 ? "flip-down" : "";
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
-        const zoneLabel = r.estimated ? "Approx. zone" : "AI detected region";
+        const exactClass = r.estimated ? "" : "ai-exact";
+        const zoneLabel = r.estimated ? "Approx. zone" : "Exact AI bbox";
         return `
-          <div class="anno-box ${esc(d.severity || "minor")} ${flipDown} ${alignClass}"
+          <div class="anno-box ${esc(d.severity || "minor")} ${exactClass} ${flipDown} ${alignClass}"
                data-idx="${idx}"
                style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;"
                onmouseenter="setActiveDeduction(${idx})"
@@ -2068,12 +2113,20 @@
           <span class="meta-chip" style="color:var(--text-muted);">Model: ${esc(modelText)}</span>
         </div>
 
-        ${deductions.length ? `
-          <div class="annotate-toolbar">
-            <span>Hover or tap any highlighted area on the image to inspect score deduction details.</span>
-            <button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>
+        ${isEstimated ? `
+          <div class="demo-ai-banner">
+            <span><strong>Approximate zones shown:</strong> ${f.ai_mode === "mock_demo" ? "This frame was scored by Demo AI (not real Vision AI)." : "No exact bounding boxes saved yet."} Run Gemini Vision to pinpoint exact litter locations.</span>
+            <button type="button" class="btn btn-sm btn-primary" onclick="reanalyzeFrame(${f.id}, this)">Detect Exact Litter (AI)</button>
           </div>
         ` : ""}
+
+        <div class="annotate-toolbar">
+          <span>${deductions.length ? "Hover or tap any highlighted area on the image to inspect score deduction details." : "No litter boxes detected in this frame."}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${deductions.length ? `<button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>` : ""}
+            <button type="button" class="btn btn-sm" onclick="reanalyzeFrame(${f.id}, this)">Re-analyze (AI)</button>
+          </div>
+        </div>
 
         <div class="annotate-stage-wrap" onclick="setActiveDeduction(null)">
           <div class="annotate-stage">

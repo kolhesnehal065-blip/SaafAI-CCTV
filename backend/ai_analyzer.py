@@ -3,29 +3,33 @@ import json
 import os
 from typing import Any, Dict, List
 
-CLEANLINESS_PROMPT = """You are SaafAI, an AI CCTV cleanliness & hygiene inspector.
-Start from a base score of 100 and deduct points for every visible cleanliness or hygiene issue.
-Analyze this CCTV frame and return ONLY valid JSON with these exact keys:
+CLEANLINESS_PROMPT = """You are SaafAI, a precision computer-vision CCTV cleanliness & litter inspector.
+Your job is to inspect the image carefully, detect EVERY visible piece of litter, spill, stain, clutter, or overflowing waste bin, pinpoint its EXACT location with a tight bounding box, and score the scene from 0 to 100.
+
+Start from a base score of 100 and deduct points for each concrete visible issue.
+Return ONLY valid JSON with these exact keys:
 {
   "cleanliness_score": <integer 0 to 100>,
   "is_clean": <boolean, true if score >= 75>,
   "status": "<one of: clean, needs_attention, critical>",
-  "issues": [<short strings describing any litter, overflowing bins, spills, clutter, or hygiene issues; empty list if clean>],
+  "issues": [<concise strings naming each detected item/issue; empty list if clean>],
   "score_deductions": [
     {
       "category": "<one of: Litter, Waste Bin, Spill, Clutter, Surface Dirt, Odor/Hygiene, Other>",
-      "reason": "<clear, specific explanation of what caused the point deduction>",
+      "reason": "<specific visual description of the exact item(s) and why points were deducted, e.g. 'Crumpled white paper wrapper on floor near left chair wheel'>",
       "points_deducted": <positive integer>,
       "severity": "<one of: minor, moderate, major, critical>",
-      "location": "<brief area in the frame, e.g. near entrance, center floor>",
+      "location": "<precise spatial position, e.g. 'bottom-left near desk leg', 'center floor tile', 'top-right by trash bin'>",
       "bbox": [<ymin 0-1000>, <xmin 0-1000>, <ymax 0-1000>, <xmax 0-1000>]
     }
   ],
-  "summary": "<1-2 concise sentences describing the scene and cleanliness state>"
+  "summary": "<1-2 concise sentences describing overall cleanliness and exact findings>"
 }
-Rules:
-- The sum of points_deducted across score_deductions should equal (100 - cleanliness_score).
-- Provide an accurate bounding box [ymin, xmin, ymax, xmax] normalized 0 to 1000 around each issue.
+Strict rules:
+- Each bbox MUST tightly enclose the actual visible defect/litter/spill/clutter item in normalized [ymin, xmin, ymax, xmax] coordinates from 0 to 1000 (do NOT draw one giant box over the whole floor unless the entire floor is covered in debris).
+- Separate distinct litter items or clusters into their own entries when clearly separated.
+- Only deduct points for issues you can actually see in the image. Do not invent litter if the floor is clean.
+- The sum of points_deducted across score_deductions MUST equal (100 - cleanliness_score).
 - If cleanliness_score is 100, return empty lists for both issues and score_deductions.
 """
 
@@ -336,11 +340,23 @@ def _gemini_analyze(image_bytes: bytes, mime_type: str, api_key: str, model_name
     }
 
 
-def analyze_frame(image_bytes: bytes, camera_id: str, mime_type: str = "image/jpeg") -> Dict[str, Any]:
+def analyze_frame(
+    image_bytes: bytes,
+    camera_id: str,
+    mime_type: str = "image/jpeg",
+    require_real_ai: bool = False,
+) -> Dict[str, Any]:
     """Analyze an uploaded CCTV image using Gemini Vision or the mock demo analyzer."""
     ai_mode = os.getenv("AI_MODE", "auto").strip().lower()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+
+    if require_real_ai:
+        if not api_key:
+            raise RuntimeError(
+                "GEMINI_API_KEY is not configured. Add it to your environment variables to enable exact AI litter detection."
+            )
+        return _gemini_analyze(image_bytes, mime_type, api_key, model_name)
 
     if ai_mode == "mock" or (ai_mode == "auto" and not api_key):
         return _mock_analyze(image_bytes, camera_id)
