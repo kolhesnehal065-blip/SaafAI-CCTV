@@ -535,8 +535,11 @@ def api_share_frames(payload: BulkFrameIds):
         "=" * 42,
     ]
     for f in frames:
+        raw_obj = f.get("raw_response") if isinstance(f.get("raw_response"), dict) else {}
+        s10 = raw_obj.get("score_10")
+        score_10 = float(s10) if isinstance(s10, (int, float)) else round(float(f["cleanliness_score"]) / 10.0, 2)
         lines.append(
-            f"\n• [{f['company_id']} / {f['camera_id']}] Score: {f['cleanliness_score']}/100 ({f['status'].replace('_', ' ').upper()})"
+            f"\n• [{f['company_id']} / {f['camera_id']}] Score: {score_10:.2f}/10 ({f['status'].replace('_', ' ').upper()})"
         )
         lines.append(f"  Captured: {f['captured_at']}")
         lines.append(f"  Summary: {f['summary']}")
@@ -544,8 +547,9 @@ def api_share_frames(payload: BulkFrameIds):
         if deductions:
             lines.append("  Score Deductions:")
             for d in deductions:
+                d_pts10 = round(float(d["points_deducted"]) / 10.0, 2)
                 lines.append(
-                    f"    - -{d['points_deducted']} pts [{d['category']}]: {d['reason']}"
+                    f"    - -{d_pts10:.2f} [{d['category']}]: {d['reason']}"
                 )
         lines.append(f"  Image: {f['image_url']}")
 

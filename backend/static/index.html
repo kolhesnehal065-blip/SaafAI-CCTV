@@ -211,7 +211,20 @@
     }
     .btn:hover { background: var(--surface-soft); border-color: var(--border-strong); }
     .btn:active { transform: scale(0.98); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; pointer-events: none; }
+    .btn-spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      display: inline-block;
+      animation: btnSpin 0.65s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes btnSpin {
+      to { transform: rotate(360deg); }
+    }
     .btn-primary {
       background: linear-gradient(135deg, #2f66d0 0%, #1d4ed8 100%);
       color: #fff;
@@ -1877,12 +1890,12 @@
           <div class="kpi-card">
             <div class="kpi-label">Avg Score</div>
             <div class="kpi-value green" id="kpiAvg">—</div>
-            <div class="kpi-foot" id="kpiAvgDeduct">Out of 100 pts</div>
+            <div class="kpi-foot" id="kpiAvgDeduct">Out of 10</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Clean Frames</div>
             <div class="kpi-value green" id="kpiClean">—</div>
-            <div class="kpi-foot">Score 75 or above</div>
+            <div class="kpi-foot">Score 7.5 or above</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Needs Attention</div>
@@ -2026,10 +2039,10 @@
               <input id="editCamera" type="text" required />
             </div>
             <div class="field full">
-              <label for="editScore">Cleanliness Score (0–100)</label>
+              <label for="editScore">Cleanliness Score (0–10)</label>
               <div class="score-slider-row">
-                <input id="editScore" type="range" min="0" max="100" value="80" />
-                <span class="score-slider-val" id="editScoreVal">80</span>
+                <input id="editScore" type="range" min="0" max="10" step="0.1" value="8" />
+                <span class="score-slider-val" id="editScoreVal">8.0</span>
               </div>
             </div>
             <div class="field full">
@@ -2410,6 +2423,39 @@
         .replace(/'/g, "&#39;");
     }
 
+    function getScore10(frame) {
+      const raw = frame && frame.raw_response;
+      if (raw && typeof raw === "object" && typeof raw.score_10 === "number" && Number.isFinite(raw.score_10)) {
+        return Math.max(0, Math.min(10, raw.score_10));
+      }
+      return Math.max(0, Math.min(10, Number(frame?.cleanliness_score || 0) / 10));
+    }
+
+    function fmt10(val) {
+      const n = Number(val || 0);
+      if (!Number.isFinite(n)) return "0";
+      return Number(n.toFixed(2)).toString();
+    }
+
+    function getDeduct10(pts100) {
+      return Number((Math.max(0, Number(pts100 || 0)) / 10).toFixed(2));
+    }
+
+    function setBtnLoading(btn, isLoading, loadingText) {
+      if (!btn) return;
+      if (isLoading) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${esc(loadingText || "Working...")}</span>`;
+      } else {
+        btn.disabled = false;
+        if (btn.dataset.origHtml) {
+          btn.innerHTML = btn.dataset.origHtml;
+          delete btn.dataset.origHtml;
+        }
+      }
+    }
+
     function statusLabel(s) {
       if (s === "clean") return "Clean";
       if (s === "needs_attention") return "Needs Attention";
@@ -2571,9 +2617,10 @@
 
         if (statsRes.ok) {
           const st = await statsRes.json();
+          const avg10 = Number(st.avg_score || 0) / 10;
           $("kpiTotal").textContent = st.total_frames ?? state.frames.length;
-          $("kpiAvg").textContent = `${Number(st.avg_score || 0).toFixed(1)}`;
-          $("kpiAvgDeduct").textContent = `Avg deduction: -${Math.max(0, 100 - Number(st.avg_score || 0)).toFixed(1)} pts`;
+          $("kpiAvg").textContent = `${avg10.toFixed(2)} / 10`;
+          $("kpiAvgDeduct").textContent = `Avg deduction: −${Math.max(0, 10 - avg10).toFixed(2)}`;
           $("kpiClean").textContent = st.clean_frames ?? 0;
           $("kpiAttention").textContent = st.attention_frames ?? 0;
           const compCount = Array.isArray(st.companies) ? st.companies.length : 0;
@@ -2744,7 +2791,8 @@
       grid.innerHTML = state.filtered.map((f, idx) => {
         const isSel = state.selected.has(f.id);
         const deductions = getDeductions(f);
-        const totalDeducted = Math.max(0, 100 - Number(f.cleanliness_score || 0));
+        const score10 = getScore10(f);
+        const totalDeducted10 = Number(Math.max(0, 10 - score10).toFixed(2));
         const previewDeds = deductions.slice(0, 2);
         const extraCount = Math.max(0, deductions.length - 2);
         const delayMs = Math.min(idx * 32, 260);
@@ -2757,13 +2805,13 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
               <div class="media-badges">
-                <span class="score-pill ${esc(f.status)}">${f.cleanliness_score}/100</span>
+                <span class="score-pill ${esc(f.status)}">${fmt10(score10)}/10</span>
               </div>
               <img src="${esc(f.image_url)}" alt="${esc(f.camera_id)} snapshot" loading="lazy"
                    onload="this.classList.add('loaded'); this.parentElement.classList.add('img-ready');"
                    onerror="this.classList.add('loaded'); this.parentElement.classList.add('img-ready');" />
               <div class="inspect-hover-pill"><span>🔍 Inspect &amp; Zoom</span></div>
-              ${totalDeducted > 0 ? `<span class="deduct-overlay">−${totalDeducted} pts</span>` : ""}
+              ${totalDeducted10 > 0 ? `<span class="deduct-overlay">−${fmt10(totalDeducted10)}</span>` : ""}
               <span class="status-overlay">${esc(statusLabel(f.status))}</span>
             </div>
 
@@ -2775,15 +2823,15 @@
               <div class="frame-time">${esc(formatTime(f.captured_at || f.received_at))}</div>
               <p class="frame-summary">${esc(f.summary)}</p>
 
-              ${totalDeducted > 0 ? `
+              ${totalDeducted10 > 0 ? `
                 <div class="deduction-preview">
                   <div class="deduction-preview-title">
                     <span>Deduction Reasons (${deductions.length})</span>
-                    <span class="total">−${totalDeducted} pts</span>
+                    <span class="total">−${fmt10(totalDeducted10)} / 10</span>
                   </div>
                   ${previewDeds.map((d) => `
                     <div class="deduction-mini-row">
-                      <span class="deduction-pts">−${d.points_deducted}</span>
+                      <span class="deduction-pts">−${fmt10(getDeduct10(d.points_deducted))}</span>
                       <span><strong>${esc(d.category)}:</strong> ${esc(d.reason)}</span>
                     </div>
                   `).join("")}
@@ -2792,7 +2840,7 @@
               ` : `
                 <div class="deduction-preview clean-box">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  Perfect score — no points deducted
+                  Perfect 10/10 — no deductions
                 </div>
               `}
             </div>
@@ -2888,23 +2936,17 @@
     }
 
     async function reanalyzeFrame(id, btn) {
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Detecting...";
-      }
+      setBtnLoading(btn, true, "Scoring...");
       try {
         const res = await fetch(`/api/v1/frames/${id}/reanalyze`, { method: "POST" });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "AI re-analysis failed.");
-        showToast(`Exact AI scan done: ${data.cleanliness_score}/100`, "success");
+        if (!res.ok) throw new Error(data.detail || "AI scoring failed.");
+        showToast(`Scored: ${fmt10(getScore10(data))}/10`, "success");
         await loadFrames();
         openDetail(id);
       } catch (err) {
         showToast(err.message, "error");
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Detect Exact Litter (AI)";
-        }
+        setBtnLoading(btn, false);
       }
     }
 
@@ -3038,21 +3080,22 @@
       const f = state.frames.find((x) => x.id === frameId);
       if (!f) return;
       const deductions = getDeductions(f);
-      $("lightboxTitle").textContent = `${f.camera_id} — ${f.company_id} (${f.cleanliness_score}/100)`;
+      $("lightboxTitle").textContent = `${f.camera_id} — ${f.company_id} (${fmt10(getScore10(f))}/10)`;
       $("lightboxImg").src = f.image_url;
       $("lightboxAnnoLayer").innerHTML = deductions.map((d, idx) => {
         const r = d.region || defaultRegionFor(d.location || d.reason, idx);
         const flipDown = Number(r.y) < 34 ? "flip-down" : "";
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
         const exactClass = r.estimated ? "" : "ai-exact";
+        const d10 = fmt10(getDeduct10(d.points_deducted));
         return `
           <div class="anno-box ${esc(d.severity || "minor")} ${exactClass} ${flipDown} ${alignClass}"
                style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;">
-            <span class="anno-pin">#${idx + 1} · −${d.points_deducted}</span>
+            <span class="anno-pin">#${idx + 1} · −${d10}</span>
             <div class="anno-tooltip">
               <div class="anno-tip-head">
                 <span>${esc(d.category || "Issue")}</span>
-                <span class="anno-tip-pts">−${d.points_deducted} pts</span>
+                <span class="anno-tip-pts">−${d10} / 10</span>
               </div>
               <div>${esc(d.reason)}</div>
               <div class="anno-tip-meta">
@@ -3094,7 +3137,8 @@
       const f = state.frames.find((x) => x.id === id);
       if (!f) return;
       const deductions = getDeductions(f);
-      const totalDeducted = Math.max(0, 100 - Number(f.cleanliness_score || 0));
+      const score10 = getScore10(f);
+      const totalDeducted10 = Number(Math.max(0, 10 - score10).toFixed(2));
       const barColor = f.status === "clean" ? "#059669" : f.status === "needs_attention" ? "#d97706" : "#e11d48";
       const capturedText = formatTime(f.captured_at || f.received_at) || "Unknown time";
       const modelText = f.model_name || f.ai_mode || "AI";
@@ -3106,6 +3150,7 @@
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
         const exactClass = r.estimated ? "" : "ai-exact";
         const zoneLabel = r.estimated ? "Approx. zone" : "Exact AI bbox";
+        const d10 = fmt10(getDeduct10(d.points_deducted));
         return `
           <div class="anno-box ${esc(d.severity || "minor")} ${exactClass} ${flipDown} ${alignClass}"
                data-idx="${idx}"
@@ -3113,11 +3158,11 @@
                onmouseenter="setActiveDeduction(${idx})"
                onmouseleave="setActiveDeduction(null)"
                onclick="event.stopPropagation(); setActiveDeduction(${idx});">
-            <span class="anno-pin">#${idx + 1} · −${d.points_deducted}</span>
+            <span class="anno-pin">#${idx + 1} · −${d10}</span>
             <div class="anno-tooltip">
               <div class="anno-tip-head">
                 <span>${esc(d.category || "Issue")} (${esc(d.severity || "minor")})</span>
-                <span class="anno-tip-pts">−${d.points_deducted} pts</span>
+                <span class="anno-tip-pts">−${d10} / 10</span>
               </div>
               <div>${esc(d.reason)}</div>
               <div class="anno-tip-meta">
@@ -3179,19 +3224,19 @@
         <div class="score-equation">
           <div class="eq-box">
             <div class="lbl">Base Score</div>
-            <div class="val">100</div>
+            <div class="val">10</div>
           </div>
           <div class="eq-box deduct">
             <div class="lbl">Deducted</div>
-            <div class="val">−${totalDeducted}</div>
+            <div class="val">−${fmt10(totalDeducted10)}</div>
           </div>
           <div class="eq-box final ${esc(f.status)}">
             <div class="lbl">Final Score</div>
-            <div class="val">${f.cleanliness_score}</div>
+            <div class="val">${fmt10(score10)}/10</div>
           </div>
         </div>
         <div class="score-progress">
-          <div style="width:${f.cleanliness_score}%;background:${barColor};"></div>
+          <div style="width:${Math.min(100, Math.max(0, score10 * 10))}%;background:${barColor};"></div>
         </div>
         <div>
           <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:4px;">AI Summary</div>
@@ -3219,14 +3264,14 @@
                     <div class="deduction-reason">${esc(d.reason)}</div>
                     ${d.location ? `<div class="deduction-loc">Area: ${esc(d.location)}</div>` : ""}
                   </div>
-                  <div class="deduction-big-pts">−${d.points_deducted} pts</div>
+                  <div class="deduction-big-pts">−${fmt10(getDeduct10(d.points_deducted))}</div>
                 </div>
               `).join("")}
             </div>
           ` : `
             <div class="deduction-preview clean-box" style="padding:14px;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-              No hygiene issues detected — full 100/100 score retained!
+              No hygiene issues detected — full 10/10 score retained!
             </div>
           `}
         </div>
@@ -3274,10 +3319,11 @@
       const f = state.frames.find((x) => x.id === id);
       if (!f) return;
       state.editingId = id;
+      const s10 = getScore10(f);
       $("editCompany").value = f.company_id || "";
       $("editCamera").value = f.camera_id || "";
-      $("editScore").value = f.cleanliness_score ?? 0;
-      $("editScoreVal").textContent = f.cleanliness_score ?? 0;
+      $("editScore").value = s10.toFixed(1);
+      $("editScoreVal").textContent = fmt10(s10);
       $("editStatus").value = f.status || "clean";
       $("editSummary").value = f.summary || "";
       $("editDeductionsList").innerHTML = "";
@@ -3287,8 +3333,8 @@
 
     $("editScore").addEventListener("input", (e) => {
       const v = Number(e.target.value);
-      $("editScoreVal").textContent = v;
-      $("editStatus").value = v >= 75 ? "clean" : v >= 45 ? "needs_attention" : "critical";
+      $("editScoreVal").textContent = v.toFixed(1);
+      $("editStatus").value = v >= 7.5 ? "clean" : v >= 4.5 ? "needs_attention" : "critical";
     });
     $("addDeductionRowBtn").addEventListener("click", () => addDeductionRow({}));
 
@@ -3296,8 +3342,7 @@
       e.preventDefault();
       if (!state.editingId) return;
       const btn = $("saveEditBtn");
-      btn.disabled = true;
-      btn.textContent = "Saving...";
+      setBtnLoading(btn, true, "Saving...");
 
       const deductionRows = [...document.querySelectorAll("#editDeductionsList .ded-edit-item")].map((row) => {
         const pts = Math.max(1, Math.min(100, Number(row.querySelector(".pts-input").value || 1)));
@@ -3310,7 +3355,8 @@
         };
       }).filter((d) => d.reason);
 
-      const score = Number($("editScore").value);
+      const score10 = Math.max(0, Math.min(10, Number($("editScore").value)));
+      const score = Math.round(score10 * 10);
       const payload = {
         company_id: $("editCompany").value.trim(),
         camera_id: $("editCamera").value.trim(),
@@ -3338,8 +3384,7 @@
       } catch (err) {
         showToast(err.message, "error");
       } finally {
-        btn.disabled = false;
-        btn.textContent = "Save Changes";
+        setBtnLoading(btn, false);
       }
     });
 
@@ -3771,32 +3816,43 @@
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-sm" onclick="editCameraItem(${cam.id})">Edit</button>
-              <button type="button" class="btn btn-sm" onclick="toggleCameraCapture(${cam.id}, ${!cam.capture_enabled})">${cam.capture_enabled ? "Pause" : "Resume"}</button>
-              <button type="button" class="btn btn-sm" style="color:var(--red);" onclick="deleteCameraItem(${cam.id}, '${escapeHtml(cam.camera_id)}')">Delete</button>
+              <button type="button" class="btn btn-sm" onclick="toggleCameraCapture(${cam.id}, ${!cam.capture_enabled}, this)">${cam.capture_enabled ? "Pause" : "Resume"}</button>
+              <button type="button" class="btn btn-sm" style="color:var(--red);" onclick="deleteCameraItem(${cam.id}, '${escapeHtml(cam.camera_id)}', this)">Delete</button>
             </div>
           </div>
         `;
       }).join("");
     }
 
-    async function toggleCameraCapture(camId, enable) {
-      const res = await fetch(`/api/v1/cameras/${camId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ capture_enabled: enable }),
-      });
-      if (res.ok) {
+    async function toggleCameraCapture(camId, enable, btn) {
+      setBtnLoading(btn, true, enable ? "Resuming..." : "Pausing...");
+      try {
+        const res = await fetch(`/api/v1/cameras/${camId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ capture_enabled: enable }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Failed to update camera.");
         showToast(enable ? "Auto-capture resumed" : "Auto-capture paused", "success");
         await loadCameras();
+      } catch (err) {
+        showToast(err.message || "Failed to update camera.", "error");
+        setBtnLoading(btn, false);
       }
     }
 
-    async function deleteCameraItem(camId, label) {
-      if (!confirm(`Delete camera "${label}"?`)) return;
-      const res = await fetch(`/api/v1/cameras/${camId}`, { method: "DELETE" });
-      if (res.ok) {
-        showToast("Camera deleted", "success");
+    async function deleteCameraItem(camId, label, btn) {
+      setBtnLoading(btn, true, "Deleting...");
+      try {
+        const res = await fetch(`/api/v1/cameras/${camId}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || `Failed to delete camera "${label}".`);
+        showToast(`Camera "${label}" deleted`, "success");
         await loadCameras();
+      } catch (err) {
+        showToast(err.message || "Failed to delete camera.", "error");
+        setBtnLoading(btn, false);
       }
     }
 
@@ -3834,7 +3890,7 @@
       if (builtUrl) payload.stream_url = builtUrl;
 
       const btn = $("saveCameraBtn");
-      btn.disabled = true;
+      setBtnLoading(btn, true, editId ? "Updating..." : "Saving...");
       try {
         const res = await fetch(editId ? `/api/v1/cameras/${editId}` : "/api/v1/cameras", {
           method: editId ? "PATCH" : "POST",
@@ -3843,13 +3899,13 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Failed to save camera.");
-        showToast(editId ? "Camera updated" : "Camera saved & synced for agent", "success");
+        showToast(editId ? "Camera updated successfully" : "Camera saved & synced for agent", "success");
+        setBtnLoading(btn, false);
         resetCameraForm();
         await loadCameras();
       } catch (err) {
-        showToast(err.message, "error");
-      } finally {
-        btn.disabled = false;
+        showToast(err.message || "Failed to save camera.", "error");
+        setBtnLoading(btn, false);
       }
     });
 

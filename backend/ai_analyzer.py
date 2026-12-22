@@ -541,7 +541,7 @@ def analyze_frame(
         try:
             return _gemini_analyze(image_bytes, mime_type, api_key, model_name)
         except Exception as exc:
-            if not require_real_ai and os.getenv("ALLOW_MOCK_FALLBACK", "true").strip().lower() == "true":
+            if not require_real_ai and os.getenv("ALLOW_MOCK_FALLBACK", "false").strip().lower() == "true":
                 return _mock_analyze(image_bytes, camera_id, fallback_reason=f"Gemini error: {exc}")
             raise
 
@@ -556,7 +556,7 @@ def analyze_frame(
     except Exception as exc:
         if require_real_ai:
             raise RuntimeError(f"Pugarch C-Score failed: {exc}") from exc
-        if os.getenv("ALLOW_MOCK_FALLBACK", "true").strip().lower() == "true":
+        if os.getenv("ALLOW_MOCK_FALLBACK", "false").strip().lower() == "true":
             return _mock_analyze(
                 image_bytes,
                 camera_id,
