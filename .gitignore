@@ -24,3 +24,9 @@ backend/storage/
 Thumbs.db
 .vscode/
 .idea/
+
+# PyInstaller build outputs & local agent config
+build/
+dist/
+*.spec
+agent_config.json
