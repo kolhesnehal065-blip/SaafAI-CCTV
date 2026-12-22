@@ -285,12 +285,19 @@ class CameraWorker:
 
 
 class StreamManager:
-    """Registry of active CameraWorkers synchronized with SQLite."""
+    """Registry of active CameraWorkers synchronized with the database."""
 
     def __init__(self) -> None:
         self._workers: Dict[int, CameraWorker] = {}
+        self._agent_telemetry: Dict[int, Dict[str, Any]] = {}
+
+    @staticmethod
+    def is_cloud_rtsp_disabled() -> bool:
+        return os.getenv("ENABLE_STREAM_WORKERS", "false").strip().lower() != "true"
 
     def start_all(self) -> None:
+        if self.is_cloud_rtsp_disabled():
+            return
         for cam in list_cameras():
             self.sync_camera(cam)
 
@@ -299,7 +306,9 @@ class StreamManager:
             worker.stop()
         self._workers.clear()
 
-    def sync_camera(self, cam: Dict[str, Any]) -> CameraWorker:
+    def sync_camera(self, cam: Dict[str, Any]) -> Optional[CameraWorker]:
+        if self.is_cloud_rtsp_disabled():
+            return None
         cam_id = int(cam["id"])
         worker = self._workers.get(cam_id)
         if worker is None:
@@ -311,17 +320,57 @@ class StreamManager:
         return worker
 
     def remove_camera(self, cam_db_id: int) -> None:
+        self._agent_telemetry.pop(cam_db_id, None)
         worker = self._workers.pop(cam_db_id, None)
         if worker:
             worker.stop()
 
+    def record_agent_heartbeat(
+        self,
+        cam_db_id: int,
+        status: str,
+        last_error: Optional[str] = None,
+        last_capture_at: Optional[str] = None,
+        next_capture_in: Optional[int] = None,
+    ) -> None:
+        self._agent_telemetry[cam_db_id] = {
+            "status": status,
+            "fps": 0.0,
+            "has_frame": False,
+            "last_error": last_error,
+            "last_capture_at": last_capture_at,
+            "next_capture_in": next_capture_in,
+            "last_capture_error": last_error if status == "error" else None,
+            "updated_at": time.time(),
+            "via_agent": True,
+        }
+
     def get_worker(self, cam_db_id: int) -> Optional[CameraWorker]:
+        if self.is_cloud_rtsp_disabled():
+            return None
         return self._workers.get(cam_db_id)
 
     def get_telemetry(self, cam_db_id: int) -> Dict[str, Any]:
         worker = self._workers.get(cam_db_id)
         if worker:
             return worker.telemetry()
+
+        agent_info = self._agent_telemetry.get(cam_db_id)
+        if agent_info and (time.time() - agent_info["updated_at"]) < 90:
+            return {k: v for k, v in agent_info.items() if k != "updated_at"}
+
+        if self.is_cloud_rtsp_disabled():
+            return {
+                "status": "awaiting_agent",
+                "fps": 0.0,
+                "has_frame": False,
+                "last_error": "Waiting for on-site capture.py agent to connect.",
+                "last_capture_at": agent_info.get("last_capture_at") if agent_info else None,
+                "next_capture_in": None,
+                "last_capture_error": None,
+                "via_agent": True,
+            }
+
         return {
             "status": "paused",
             "fps": 0.0,
@@ -333,6 +382,13 @@ class StreamManager:
         }
 
     def active_count(self) -> int:
+        if self.is_cloud_rtsp_disabled():
+            now = time.time()
+            return sum(
+                1
+                for info in self._agent_telemetry.values()
+                if info.get("status") == "online" and (now - info["updated_at"]) < 90
+            )
         return sum(1 for w in self._workers.values() if w.status == "online")
 
 

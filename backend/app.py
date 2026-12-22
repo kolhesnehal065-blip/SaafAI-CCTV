@@ -3,11 +3,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import os
 from pathlib import Path
+import secrets
 from typing import Any, AsyncGenerator, Dict, Optional
 import uuid
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -133,8 +134,71 @@ def health():
         "cloudinary_configured": is_cloudinary_configured(),
         "total_cameras": len(cameras),
         "stream_workers_enabled": STREAM_WORKERS_ENABLED,
-        "active_streams": stream_manager.active_count() if STREAM_WORKERS_ENABLED else 0,
+        "active_streams": stream_manager.active_count(),
     }
+
+
+# --- On-Site Agent Sync (for private LAN capture.py) ---
+
+class AgentHeartbeat(BaseModel):
+    camera_db_id: int
+    status: str = Field(..., min_length=1, max_length=32)
+    last_error: Optional[str] = None
+    last_capture_at: Optional[str] = None
+    next_capture_in: Optional[int] = None
+
+
+def _verify_agent_key(x_agent_key: Optional[str]) -> None:
+    expected = os.getenv("SAAFAI_AGENT_KEY", "").strip()
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="SAAFAI_AGENT_KEY is not configured on the server.",
+        )
+    if not x_agent_key or not secrets.compare_digest(x_agent_key.strip(), expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing X-Agent-Key.")
+
+
+@app.get("/api/v1/agent/cameras")
+def api_agent_list_cameras(
+    company_id: Optional[str] = Query(default=None),
+    x_agent_key: Optional[str] = Header(default=None, alias="X-Agent-Key"),
+):
+    """Return unmasked camera configs for the authenticated on-site capture.py agent."""
+    _verify_agent_key(x_agent_key)
+    cams = list_cameras(company_id=company_id)
+    return {
+        "cameras": [
+            {
+                "id": c["id"],
+                "company_id": c["company_id"],
+                "camera_id": c["camera_id"],
+                "name": c["name"],
+                "stream_url": c["stream_url"],
+                "capture_interval_seconds": c["capture_interval_seconds"],
+                "is_active": c["is_active"],
+                "capture_enabled": c["capture_enabled"],
+            }
+            for c in cams
+        ]
+    }
+
+
+@app.post("/api/v1/agent/heartbeat")
+def api_agent_heartbeat(
+    payload: AgentHeartbeat,
+    x_agent_key: Optional[str] = Header(default=None, alias="X-Agent-Key"),
+):
+    """Receive live status & capture countdown telemetry from the on-site agent."""
+    _verify_agent_key(x_agent_key)
+    stream_manager.record_agent_heartbeat(
+        cam_db_id=payload.camera_db_id,
+        status=payload.status,
+        last_error=payload.last_error,
+        last_capture_at=payload.last_capture_at,
+        next_capture_in=payload.next_capture_in,
+    )
+    return {"ok": True}
 
 
 # --- Camera Management ---
