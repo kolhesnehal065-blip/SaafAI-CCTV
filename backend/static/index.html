@@ -1694,6 +1694,29 @@
       background: var(--surface-soft);
     }
 
+      .deduction-impact-track {
+        height: 4px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        margin-top: 8px;
+        overflow: hidden;
+      }
+      .deduction-impact-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #f59e0b 0%, #e11d48 100%);
+        transition: width 0.35s ease;
+      }
+      .deduction-impact-fill.minor { background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 100%); }
+      .deduction-impact-fill.moderate { background: linear-gradient(90deg, #fb923c 0%, #ea580c 100%); }
+      .deduction-impact-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
     /* Toast */
     .toast-wrap {
       position: fixed;
@@ -3082,14 +3105,16 @@
       const deductions = getDeductions(f);
       $("lightboxTitle").textContent = `${f.camera_id} — ${f.company_id} (${fmt10(getScore10(f))}/10)`;
       $("lightboxImg").src = f.image_url;
-      $("lightboxAnnoLayer").innerHTML = deductions.map((d, idx) => {
-        const r = d.region || defaultRegionFor(d.location || d.reason, idx);
+      const exactLbDeductions = deductions
+        .map((d, idx) => ({ d, idx }))
+        .filter(({ d }) => d.region && !d.region.estimated);
+      $("lightboxAnnoLayer").innerHTML = exactLbDeductions.map(({ d, idx }) => {
+        const r = d.region;
         const flipDown = Number(r.y) < 34 ? "flip-down" : "";
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
-        const exactClass = r.estimated ? "" : "ai-exact";
         const d10 = fmt10(getDeduct10(d.points_deducted));
         return `
-          <div class="anno-box ${esc(d.severity || "minor")} ${exactClass} ${flipDown} ${alignClass}"
+          <div class="anno-box ${esc(d.severity || "minor")} ai-exact ${flipDown} ${alignClass}"
                style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;">
             <span class="anno-pin">#${idx + 1} · −${d10}</span>
             <div class="anno-tooltip">
@@ -3098,10 +3123,7 @@
                 <span class="anno-tip-pts">−${d10} / 10</span>
               </div>
               <div>${esc(d.reason)}</div>
-              <div class="anno-tip-meta">
-                <span>${esc(d.location || "Camera frame")}</span>
-                <span>${r.estimated ? "Approx. zone" : "Exact AI bbox"}</span>
-              </div>
+              ${d.location ? `<div class="anno-tip-meta"><span>${esc(d.location)}</span><span>AI bbox</span></div>` : ""}
             </div>
           </div>`;
       }).join("");
@@ -3142,17 +3164,19 @@
       const barColor = f.status === "clean" ? "#059669" : f.status === "needs_attention" ? "#d97706" : "#e11d48";
       const capturedText = formatTime(f.captured_at || f.received_at) || "Unknown time";
       const modelText = f.model_name || f.ai_mode || "AI";
-      const isEstimated = f.ai_mode === "mock_demo" || deductions.some((d) => d.region && d.region.estimated);
+      const exactDeductions = deductions
+        .map((d, idx) => ({ d, idx }))
+        .filter(({ d }) => d.region && !d.region.estimated);
+      const hasExactBoxes = exactDeductions.length > 0;
+      const totalPts100 = deductions.reduce((acc, d) => acc + Math.max(0, Number(d.points_deducted || 0)), 0);
 
-      const annotationsHtml = deductions.map((d, idx) => {
-        const r = d.region || defaultRegionFor(d.location || d.reason, idx);
+      const annotationsHtml = exactDeductions.map(({ d, idx }) => {
+        const r = d.region;
         const flipDown = Number(r.y) < 34 ? "flip-down" : "";
         const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
-        const exactClass = r.estimated ? "" : "ai-exact";
-        const zoneLabel = r.estimated ? "Approx. zone" : "Exact AI bbox";
         const d10 = fmt10(getDeduct10(d.points_deducted));
         return `
-          <div class="anno-box ${esc(d.severity || "minor")} ${exactClass} ${flipDown} ${alignClass}"
+          <div class="anno-box ${esc(d.severity || "minor")} ai-exact ${flipDown} ${alignClass}"
                data-idx="${idx}"
                style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;"
                onmouseenter="setActiveDeduction(${idx})"
@@ -3165,10 +3189,7 @@
                 <span class="anno-tip-pts">−${d10} / 10</span>
               </div>
               <div>${esc(d.reason)}</div>
-              <div class="anno-tip-meta">
-                <span>${esc(d.location || "Camera frame")}</span>
-                <span>${zoneLabel}</span>
-              </div>
+              ${d.location ? `<div class="anno-tip-meta"><span>${esc(d.location)}</span><span>AI bbox</span></div>` : ""}
             </div>
           </div>`;
       }).join("");
@@ -3189,13 +3210,6 @@
           <span class="meta-chip" style="color:var(--text-muted);">Model: ${esc(modelText)}</span>
         </div>
 
-        ${isEstimated ? `
-          <div class="demo-ai-banner">
-            <span><strong>Approximate zones shown:</strong> ${f.ai_mode === "mock_demo" ? "This frame was scored by Demo AI." : "Pugarch C-Score detects object classes & counts without pixel boxes."} Click to re-score with Pugarch C-Score AI.</span>
-            <button type="button" class="btn btn-sm btn-primary" onclick="reanalyzeFrame(${f.id}, this)">Score with Pugarch AI</button>
-          </div>
-        ` : ""}
-
         <div class="annotate-toolbar">
           <div class="zoom-controls">
             <button type="button" class="zoom-btn" id="detailZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
@@ -3206,7 +3220,7 @@
             </button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            ${deductions.length ? `<button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>` : ""}
+            ${hasExactBoxes ? `<button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>` : ""}
             <button type="button" class="btn btn-sm" onclick="reanalyzeFrame(${f.id}, this)">Re-score (AI)</button>
           </div>
         </div>
@@ -3215,7 +3229,7 @@
           <div class="annotate-zoom-canvas" id="detailZoomCanvas">
             <div class="annotate-stage">
               <img class="detail-image" src="${esc(f.image_url)}" alt="${esc(f.camera_id)}" draggable="false" />
-              ${deductions.length ? `<div class="anno-layer" id="annoLayer">${annotationsHtml}</div>` : ""}
+              ${hasExactBoxes ? `<div class="anno-layer" id="annoLayer">${annotationsHtml}</div>` : ""}
             </div>
           </div>
           <span class="zoom-hint">Double-tap / pinch to zoom</span>
@@ -3248,25 +3262,35 @@
           </div>
           ${deductions.length ? `
             <div class="deduction-list">
-              ${deductions.map((d, idx) => `
+              ${deductions.map((d, idx) => {
+                const d10 = fmt10(getDeduct10(d.points_deducted));
+                const sharePct = totalPts100 > 0 ? Math.round((Number(d.points_deducted || 0) / totalPts100) * 100) : 100;
+                const showLoc = d.location && !/pugarch c-score|detected in frame|camera frame/i.test(d.location);
+                const hasExact = d.region && !d.region.estimated;
+                return `
                 <div class="deduction-card ${esc(d.severity || "minor")}"
                      data-idx="${idx}"
-                     onmouseenter="setActiveDeduction(${idx})"
-                     onmouseleave="setActiveDeduction(null)"
-                     onclick="setActiveDeduction(${idx})">
-                  <div class="deduction-card-main">
+                     ${hasExact ? `onmouseenter="setActiveDeduction(${idx})" onmouseleave="setActiveDeduction(null)" onclick="setActiveDeduction(${idx})"` : ""}>
+                  <div class="deduction-card-main" style="flex:1;">
                     <div class="deduction-tags">
                       <span class="tag">#${idx + 1}</span>
                       <span class="tag">${esc(d.category || "Issue")}</span>
                       <span class="tag ${esc(d.severity || "minor")}">${esc(d.severity || "minor")}</span>
-                      ${d.region && d.region.estimated ? `<span class="tag">Approx. zone</span>` : `<span class="tag">AI region</span>`}
+                      ${hasExact ? `<span class="tag">Highlighted on image</span>` : ""}
                     </div>
                     <div class="deduction-reason">${esc(d.reason)}</div>
-                    ${d.location ? `<div class="deduction-loc">Area: ${esc(d.location)}</div>` : ""}
+                    ${showLoc ? `<div class="deduction-loc">Area: ${esc(d.location)}</div>` : ""}
+                    <div class="deduction-impact-track">
+                      <div class="deduction-impact-fill ${esc(d.severity || "minor")}" style="width:${sharePct}%;"></div>
+                    </div>
+                    <div class="deduction-impact-meta">
+                      <span>Impact share</span>
+                      <span>${sharePct}% of total deduction</span>
+                    </div>
                   </div>
-                  <div class="deduction-big-pts">−${fmt10(getDeduct10(d.points_deducted))}</div>
-                </div>
-              `).join("")}
+                  <div class="deduction-big-pts">−${d10}</div>
+                </div>`;
+              }).join("")}
             </div>
           ` : `
             <div class="deduction-preview clean-box" style="padding:14px;">
