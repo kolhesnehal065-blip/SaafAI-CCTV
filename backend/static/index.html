@@ -1824,6 +1824,10 @@
         <button class="btn btn-icon" id="refreshBtn" title="Refresh frames" aria-label="Refresh">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
         </button>
+        <button class="btn" id="openGuideBtn" title="Setup &amp; Network Flow Guide">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Guide</span>
+        </button>
         <button class="btn btn-soft" id="openCamerasBtn" title="Manage NVR / DVR Cameras">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
           <span>Cameras<span class="btn-label-sm" id="camCountBadge"></span></span>
@@ -2074,6 +2078,106 @@
           <button type="submit" class="btn btn-primary" id="submitUploadBtn">Analyze &amp; Save</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Setup & Network Flow Guide Modal -->
+  <div class="modal-backdrop" id="guideModal">
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+      <div class="modal-header">
+        <h2 id="guideTitle">SaafAI Setup &amp; Network Flow Guide</h2>
+        <button class="btn btn-icon" data-close="guideModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
+        <p style="margin:0;color:var(--text-secondary);font-size:0.9rem;line-height:1.5;">
+          Choose the setup that matches your site's DVR/NVR and internet connection:
+        </p>
+
+        <!-- Case 1 -->
+        <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-soft);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:0.94rem;color:var(--brand-dark);">Case 1: DVR / NVR + Office LAN has Internet (Standard)</strong>
+            <span class="status-badge clean" style="font-size:0.72rem;padding:2px 9px;">Most Common</span>
+          </div>
+          <svg viewBox="0 0 700 84" style="width:100%;height:auto;display:block;margin:8px 0;">
+            <rect x="6" y="14" width="170" height="54" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="91" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="#0b1220">DVR / NVR</text>
+            <text x="91" y="55" text-anchor="middle" font-size="10" fill="#64748b">e.g. 10.15.9.118 (LAN)</text>
+            <line x1="176" y1="41" x2="246" y2="41" stroke="#2f66d0" stroke-width="2.2" marker-end="url(#arrowBlue)"/>
+            <text x="211" y="32" text-anchor="middle" font-size="9.5" font-weight="600" fill="#2f66d0">LAN / Wi-Fi</text>
+            <rect x="250" y="10" width="205" height="62" rx="10" fill="#ebf2ff" stroke="#2f66d0" stroke-width="1.6"/>
+            <text x="352" y="33" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">Station PC (Same LAN)</text>
+            <text x="352" y="50" text-anchor="middle" font-size="10" fill="#334155">SaafAI-Station-Agent.exe</text>
+            <text x="352" y="63" text-anchor="middle" font-size="9" fill="#64748b">Grabs frames every N sec</text>
+            <line x1="455" y1="41" x2="525" y2="41" stroke="#059669" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
+            <text x="490" y="32" text-anchor="middle" font-size="9.5" font-weight="600" fill="#059669">Internet</text>
+            <rect x="529" y="14" width="165" height="54" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+            <text x="611" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Render + Cloud</text>
+            <text x="611" y="55" text-anchor="middle" font-size="10" fill="#047857">Cloudinary + Gemini AI</text>
+            <defs>
+              <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#2f66d0"/></marker>
+              <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#059669"/></marker>
+            </defs>
+          </svg>
+          <div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.45;">
+            Add cameras in <strong>Cameras</strong> → run <strong>SaafAI-Station-Agent.exe</strong> on any PC in that LAN → enter the Agent Key and click <strong>Start Agent</strong>.
+          </div>
+        </div>
+
+        <!-- Case 2 -->
+        <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-soft);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:0.94rem;color:var(--brand-dark);">Case 2: CCTV LAN has NO Internet → Use 4G USB Dongle / Wi-Fi</strong>
+            <span class="status-badge needs_attention" style="font-size:0.72rem;padding:2px 9px;">Railway / Isolated LAN</span>
+          </div>
+          <svg viewBox="0 0 700 116" style="width:100%;height:auto;display:block;margin:8px 0;">
+            <rect x="6" y="10" width="175" height="44" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="93" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0b1220">DVR / NVR Switch</text>
+            <text x="93" y="45" text-anchor="middle" font-size="9.5" fill="#64748b">Isolated CCTV LAN (No Net)</text>
+            <rect x="6" y="64" width="175" height="44" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+            <text x="93" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">4G Dongle / Wi-Fi</text>
+            <text x="93" y="99" text-anchor="middle" font-size="9.5" fill="#b45309">Provides Internet Access</text>
+            <line x1="181" y1="32" x2="256" y2="48" stroke="#2f66d0" stroke-width="2" marker-end="url(#arrowBlue)"/>
+            <text x="218" y="31" text-anchor="middle" font-size="9" font-weight="600" fill="#2f66d0">LAN Cable</text>
+            <line x1="181" y1="86" x2="256" y2="70" stroke="#d97706" stroke-width="2" marker-end="url(#arrowAmber)"/>
+            <text x="218" y="94" text-anchor="middle" font-size="9" font-weight="600" fill="#b45309">USB / Wi-Fi</text>
+            <rect x="260" y="26" width="195" height="64" rx="10" fill="#ebf2ff" stroke="#2f66d0" stroke-width="1.6"/>
+            <text x="357" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">Station PC (Dual Network)</text>
+            <text x="357" y="66" text-anchor="middle" font-size="10" fill="#334155">SaafAI-Station-Agent.exe</text>
+            <text x="357" y="80" text-anchor="middle" font-size="9" fill="#64748b">Reads LAN · Uploads via 4G</text>
+            <line x1="455" y1="58" x2="525" y2="58" stroke="#059669" stroke-width="2.2" marker-end="url(#arrowGreen)"/>
+            <text x="490" y="49" text-anchor="middle" font-size="9.5" font-weight="600" fill="#059669">4G Upload</text>
+            <rect x="529" y="31" width="165" height="54" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+            <text x="611" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Render + Cloud</text>
+            <text x="611" y="72" text-anchor="middle" font-size="10" fill="#047857">Cloudinary + Gemini AI</text>
+            <defs>
+              <marker id="arrowAmber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#d97706"/></marker>
+            </defs>
+          </svg>
+          <div style="font-size:0.83rem;color:var(--text-secondary);line-height:1.45;">
+            Plug the station PC's <strong>Ethernet cable</strong> into the CCTV/NVR switch (no gateway/internet needed on LAN) and plug in a <strong>4G USB Dongle / mobile hotspot Wi-Fi</strong> for internet. The agent bridges both automatically.
+          </div>
+        </div>
+
+        <!-- Case 3 & 4 -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
+          <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-soft);">
+            <strong style="font-size:0.9rem;color:var(--text);">Case 3: Public IP / Port-Forwarded NVR</strong>
+            <p style="margin:6px 0 0;font-size:0.82rem;color:var(--text-secondary);line-height:1.45;">
+              If your router forwards port <strong>554</strong> to a public IP, enter that public IP in <strong>Cameras</strong>. No on-site PC is needed when <code>ENABLE_STREAM_WORKERS=true</code> is enabled on the server.
+            </p>
+          </div>
+          <div style="border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--surface-soft);">
+            <strong style="font-size:0.9rem;color:var(--text);">Case 4: Power Cuts &amp; 24×7 Auto-Restart</strong>
+            <p style="margin:6px 0 0;font-size:0.82rem;color:var(--text-secondary);line-height:1.45;">
+              Use <strong>SaafAI-Auto-Service.exe</strong> on a UPS-backed station PC and click <strong>⚙ Enable Auto-Start on Boot</strong>. After any power cut, capture resumes automatically; all past frames stay safe in Cloudinary.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="guideModal">Got It</button>
+      </div>
     </div>
   </div>
 
@@ -3593,6 +3697,7 @@
       loadCameras();
       openModal("camerasModal");
     });
+    $("openGuideBtn").addEventListener("click", () => openModal("guideModal"));
     $("resetCamFormBtn").addEventListener("click", resetCameraForm);
     $("camBrand").addEventListener("change", populateUrlTemplates);
     $("camUrlTemplate").addEventListener("change", onTemplateChange);
