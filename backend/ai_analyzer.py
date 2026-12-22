@@ -607,12 +607,12 @@ def _pugarch_analyze(
 
     last_error: Optional[Exception] = None
 
-    # Method 1: Upload raw image bytes directly as multipart FormData ("images") with include_boxes=false
+    # Method 1: Upload raw image bytes directly as multipart FormData ("images") with include_boxes=true
     try:
         resp = requests.post(
             endpoint,
             files=[("images", (filename, image_bytes, mime_type or "image/jpeg"))],
-            data={"include_boxes": "false"},
+            data={"include_boxes": "true"},
             headers={"User-Agent": "SaafAI-CCTV/3.0"},
             timeout=30,
         )
@@ -629,7 +629,7 @@ def _pugarch_analyze(
         try:
             resp = requests.post(
                 endpoint,
-                json={"images": [image_url], "include_boxes": False},
+                json={"images": [image_url], "include_boxes": True},
                 headers={
                     "Content-Type": "application/json",
                     "User-Agent": "SaafAI-CCTV/3.0",
@@ -647,12 +647,33 @@ def _pugarch_analyze(
     raise RuntimeError(f"Pugarch C-Score endpoint failed: {last_error}")
 
 
+def _get_exif_transposed_size(image_bytes: bytes) -> tuple[Optional[int], Optional[int]]:
+    """Return (width, height) after applying EXIF orientation (OpenCV 4.x applies EXIF by default)."""
+    if not image_bytes:
+        return None, None
+    try:
+        import cv2
+        import numpy as np
+
+        arr = np.frombuffer(image_bytes, dtype=np.uint8)
+        decoded = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if decoded is not None:
+            h, w = decoded.shape[:2]
+            return int(w), int(h)
+    except Exception:
+        pass
+    return None, None
+
+
 def _parse_saafai_bbox_yx(
     raw_box: Any,
     img_w: Optional[int] = None,
     img_h: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Parse saafai-platform bounding_box in [ymin, xmin, ymax, xmax] pixel format into % region."""
+    """Parse saafai-platform bounding_box strictly in [ymin, xmin, ymax, xmax] pixel format into % region.
+
+    Coordinates are expected to match the EXIF-transposed image (img_w x img_h).
+    """
     if raw_box is None:
         return None
     nums: List[float] = []
@@ -677,23 +698,22 @@ def _parse_saafai_bbox_yx(
 
     y1, x1, y2, x2 = nums
     max_val = max(y1, x1, y2, x2)
-    if max_val <= 1.5:
+    if max_val <= 1.0:
+        # Normalized 0..1 [ymin, xmin, ymax, xmax]
         y1_p, x1_p, y2_p, x2_p = y1 * 100.0, x1 * 100.0, y2 * 100.0, x2 * 100.0
-    elif img_w and img_h:
-        # saafai-platform returns [ymin, xmin, ymax, xmax] in pixels where y in [0..H], x in [0..W].
-        # Verify order just in case a future revision flips to [xmin, ymin, xmax, ymax].
-        looks_yx = (max(y1, y2) <= img_h * 1.05 and max(x1, x2) <= img_w * 1.05)
-        looks_xy = (max(y1, y2) <= img_w * 1.05 and max(x1, x2) <= img_h * 1.05)
-        if looks_yx:
-            y1_p, y2_p = (y1 / img_h) * 100.0, (y2 / img_h) * 100.0
-            x1_p, x2_p = (x1 / img_w) * 100.0, (x2 / img_w) * 100.0
-        elif looks_xy:
-            x1_p, x2_p = (y1 / img_w) * 100.0, (y2 / img_w) * 100.0
-            y1_p, y2_p = (x1 / img_h) * 100.0, (x2 / img_h) * 100.0
-        else:
-            return None
+    elif img_w and img_h and img_w > 0 and img_h > 0:
+        # Strictly [ymin, xmin, ymax, xmax] in pixels relative to EXIF-transposed (img_w x img_h).
+        # Never swap axes heuristically.
+        y1_p, y2_p = (y1 / float(img_h)) * 100.0, (y2 / float(img_h)) * 100.0
+        x1_p, x2_p = (x1 / float(img_w)) * 100.0, (x2 / float(img_w)) * 100.0
     else:
+        # Fallback when dimensions are missing: assume 0..1000 normalized [ymin, xmin, ymax, xmax]
         y1_p, x1_p, y2_p, x2_p = [v / 10.0 for v in (y1, x1, y2, x2)]
+
+    y1_p = max(0.0, min(100.0, y1_p))
+    y2_p = max(0.0, min(100.0, y2_p))
+    x1_p = max(0.0, min(100.0, x1_p))
+    x2_p = max(0.0, min(100.0, x2_p))
 
     if x2_p <= x1_p or y2_p <= y1_p:
         return None
@@ -709,7 +729,10 @@ def _normalize_saafai_polygon_yx_pct(
     img_w: Optional[int] = None,
     img_h: Optional[int] = None,
 ) -> Optional[List[List[float]]]:
-    """Convert saafai-platform polygon [[y, x], ...] pixels into [[x%, y%], ...] for SVG."""
+    """Convert saafai-platform polygon strictly in [[y, x], ...] pixels into [[x%, y%], ...] for SVG.
+
+    Coordinates match the EXIF-transposed image (img_w x img_h).
+    """
     if not isinstance(raw_poly, list) or len(raw_poly) < 3:
         return None
     pts: List[List[float]] = []
@@ -721,21 +744,16 @@ def _normalize_saafai_polygon_yx_pct(
                 return None
     if len(pts) < 3:
         return None
-    max_first = max(p[0] for p in pts)
-    max_second = max(p[1] for p in pts)
-    max_any = max(max_first, max_second)
+    max_any = max(max(p[0], p[1]) for p in pts)
 
     out: List[List[float]] = []
-    for a, b in pts:
-        if max_any <= 1.5:
-            py, px = a * 100.0, b * 100.0
-        elif img_w and img_h:
-            if max_first <= img_h * 1.05 and max_second <= img_w * 1.05:
-                py, px = (a / img_h) * 100.0, (b / img_w) * 100.0
-            else:
-                px, py = (a / img_w) * 100.0, (b / img_h) * 100.0
+    for y, x in pts:
+        if max_any <= 1.0:
+            py, px = y * 100.0, x * 100.0
+        elif img_w and img_h and img_w > 0 and img_h > 0:
+            py, px = (y / float(img_h)) * 100.0, (x / float(img_w)) * 100.0
         else:
-            py, px = a / 10.0, b / 10.0
+            py, px = y / 10.0, x / 10.0
         out.append([round(max(0.0, min(100.0, px)), 2), round(max(0.0, min(100.0, py)), 2)])
     return out
 
@@ -745,7 +763,7 @@ def _saafai_public_analyze(
     camera_id: str,
     mime_type: str = "image/jpeg",
 ) -> Dict[str, Any]:
-    """Score a CCTV frame using saafai-platform /analyze-public with include_boxes=false."""
+    """Score a CCTV frame using saafai-platform /analyze-public with include_boxes=true."""
     import requests
 
     endpoint = os.getenv("SAAFAI_PUBLIC_URL", DEFAULT_SAAFAI_PUBLIC_URL).strip()
@@ -770,7 +788,7 @@ def _saafai_public_analyze(
         },
         files=[("files", (filename, image_bytes, mime_type or "image/jpeg"))],
         data={
-            "include_boxes": "false",
+            "include_boxes": "true",
             "type": analysis_type,
         },
         timeout=90,
@@ -794,6 +812,10 @@ def _saafai_public_analyze(
     img_info = images_arr[0] if images_arr and isinstance(images_arr[0], dict) else {}
     img_w = img_info.get("image_width")
     img_h = img_info.get("image_height")
+    if not img_w or not img_h:
+        fallback_w, fallback_h = _get_exif_transposed_size(image_bytes)
+        img_w = img_w or fallback_w
+        img_h = img_h or fallback_h
     detections = img_info.get("detections") if isinstance(img_info.get("detections"), list) else []
     segmentations = img_info.get("segmentations") if isinstance(img_info.get("segmentations"), list) else []
     score_calc = data.get("score_calculation") if isinstance(data.get("score_calculation"), dict) else {}
@@ -984,7 +1006,7 @@ def analyze_frame(
                 )
             raise
 
-    # Default: saafai-platform /analyze-public (include_boxes=false)
+    # Default: saafai-platform /analyze-public (with include_boxes=true & real bounding boxes/polygons)
     try:
         return _saafai_public_analyze(
             image_bytes,
