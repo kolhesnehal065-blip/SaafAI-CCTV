@@ -30,3 +30,4 @@ build/
 dist/
 *.spec
 agent_config.json
+*.ico
