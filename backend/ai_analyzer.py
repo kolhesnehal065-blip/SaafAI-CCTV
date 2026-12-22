@@ -17,15 +17,74 @@ Analyze this CCTV frame and return ONLY valid JSON with these exact keys:
       "reason": "<clear, specific explanation of what caused the point deduction>",
       "points_deducted": <positive integer>,
       "severity": "<one of: minor, moderate, major, critical>",
-      "location": "<brief area in the frame, e.g. near entrance, center floor>"
+      "location": "<brief area in the frame, e.g. near entrance, center floor>",
+      "bbox": [<ymin 0-1000>, <xmin 0-1000>, <ymax 0-1000>, <xmax 0-1000>]
     }
   ],
   "summary": "<1-2 concise sentences describing the scene and cleanliness state>"
 }
 Rules:
 - The sum of points_deducted across score_deductions should equal (100 - cleanliness_score).
+- Provide an accurate bounding box [ymin, xmin, ymax, xmax] normalized 0 to 1000 around each issue.
 - If cleanliness_score is 100, return empty lists for both issues and score_deductions.
 """
+
+
+def _default_region_for_location(location: str, idx: int) -> Dict[str, Any]:
+    """Return a clean percentage-based region (x, y, w, h) derived from location hints."""
+    low = (location or "").lower()
+    if any(k in low for k in ("top left", "upper left", "entrance")):
+        return {"x": 10, "y": 16, "w": 26, "h": 28, "estimated": True}
+    if any(k in low for k in ("top right", "upper right", "bin")):
+        return {"x": 64, "y": 20, "w": 24, "h": 30, "estimated": True}
+    if any(k in low for k in ("walkway", "edge", "side", "corridor")):
+        return {"x": 60, "y": 54, "w": 28, "h": 26, "estimated": True}
+    if any(k in low for k in ("foreground", "bottom")):
+        return {"x": 30, "y": 60, "w": 36, "h": 26, "estimated": True}
+    if any(k in low for k in ("center", "middle", "main floor")):
+        return {"x": 34, "y": 42, "w": 30, "h": 28, "estimated": True}
+    presets = [
+        {"x": 28, "y": 44, "w": 26, "h": 24, "estimated": True},
+        {"x": 58, "y": 50, "w": 25, "h": 24, "estimated": True},
+        {"x": 16, "y": 56, "w": 24, "h": 22, "estimated": True},
+        {"x": 46, "y": 24, "w": 24, "h": 22, "estimated": True},
+    ]
+    return dict(presets[idx % len(presets)])
+
+
+def _normalize_region(raw_bbox: Any, raw_region: Any, location: str, idx: int) -> Dict[str, Any]:
+    """Normalize Gemini [ymin, xmin, ymax, xmax] (0-1000) or {x,y,w,h} (%) into percentage dict."""
+    if isinstance(raw_region, dict):
+        try:
+            x = max(0.0, min(95.0, float(raw_region.get("x", 0))))
+            y = max(0.0, min(95.0, float(raw_region.get("y", 0))))
+            w = max(6.0, min(100.0 - x, float(raw_region.get("w", 20))))
+            h = max(6.0, min(100.0 - y, float(raw_region.get("h", 20))))
+            return {
+                "x": round(x, 1),
+                "y": round(y, 1),
+                "w": round(w, 1),
+                "h": round(h, 1),
+                "estimated": bool(raw_region.get("estimated", False)),
+            }
+        except (TypeError, ValueError):
+            pass
+
+    if isinstance(raw_bbox, (list, tuple)) and len(raw_bbox) == 4:
+        try:
+            vals = [float(v) for v in raw_bbox]
+            scale = 10.0 if max(vals) > 1.0 else 0.01  # 0..1000 -> 0..100%
+            ymin, xmin, ymax, xmax = [max(0.0, min(100.0, v / scale)) for v in vals]
+            if ymax > ymin and xmax > xmin:
+                x = round(xmin, 1)
+                y = round(ymin, 1)
+                w = round(max(6.0, min(100.0 - x, xmax - xmin)), 1)
+                h = round(max(6.0, min(100.0 - y, ymax - ymin)), 1)
+                return {"x": x, "y": y, "w": w, "h": h, "estimated": False}
+        except (TypeError, ValueError):
+            pass
+
+    return _default_region_for_location(location, idx)
 
 
 def _severity_for_points(points: int) -> str:
@@ -78,12 +137,19 @@ def normalize_score_deductions(
             if severity not in ("minor", "moderate", "major", "critical"):
                 severity = _severity_for_points(pts)
             location = str(item.get("location") or "Camera frame").strip()
+            region = _normalize_region(
+                item.get("bbox"),
+                item.get("region"),
+                location,
+                len(normalized),
+            )
             normalized.append({
                 "category": category,
                 "reason": reason,
                 "points_deducted": pts,
                 "severity": severity,
                 "location": location,
+                "region": region,
             })
 
     if normalized:
@@ -108,6 +174,7 @@ def normalize_score_deductions(
                 "points_deducted": pts,
                 "severity": _severity_for_points(pts),
                 "location": "Detected in frame",
+                "region": _default_region_for_location(issue_text, idx),
             })
         return derived
 
@@ -117,6 +184,7 @@ def normalize_score_deductions(
         "points_deducted": total_deducted,
         "severity": _severity_for_points(total_deducted),
         "location": "Overall scene",
+        "region": {"x": 28, "y": 40, "w": 44, "h": 34, "estimated": True},
     }]
 
 
@@ -138,6 +206,7 @@ def _mock_analyze(image_bytes: bytes, camera_id: str, fallback_reason: str = "")
                 "points_deducted": deducted,
                 "severity": _severity_for_points(deducted),
                 "location": "Main floor area",
+                "region": {"x": 32, "y": 46, "w": 32, "h": 28, "estimated": True},
             }]
             if deducted > 0
             else []
