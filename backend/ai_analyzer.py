@@ -348,7 +348,102 @@ def _class_to_label(raw_class: str) -> str:
     return str(raw_class or "object").replace("_", " ").replace("-", " ").strip().title()
 
 
-def _parse_pugarch_item(item: Dict[str, Any], camera_id: str) -> Dict[str, Any]:
+def _extract_pugarch_box_region(
+    entry: Dict[str, Any],
+    img_w: Optional[int] = None,
+    img_h: Optional[int] = None,
+) -> Optional[Dict[str, Any]]:
+    """Extract a real (non-estimated) percentage region from a YOLO/Pugarch box or polygon."""
+    raw_box = (
+        entry.get("bbox")
+        or entry.get("box")
+        or entry.get("xyxy")
+        or (entry.get("boxes")[0] if isinstance(entry.get("boxes"), list) and entry.get("boxes") else None)
+    )
+    if isinstance(raw_box, dict):
+        # Support {x1, y1, x2, y2} or {x, y, w, h}
+        if all(k in raw_box for k in ("x1", "y1", "x2", "y2")):
+            raw_box = [raw_box["x1"], raw_box["y1"], raw_box["x2"], raw_box["y2"]]
+        elif all(k in raw_box for k in ("xmin", "ymin", "xmax", "ymax")):
+            raw_box = [raw_box["xmin"], raw_box["ymin"], raw_box["xmax"], raw_box["ymax"]]
+        elif all(k in raw_box for k in ("x", "y", "w", "h")):
+            try:
+                x, y, w, h = [float(raw_box[k]) for k in ("x", "y", "w", "h")]
+                if max(x + w, y + h) > 1.5 and img_w and img_h:
+                    x, w = (x / img_w) * 100.0, (w / img_w) * 100.0
+                    y, h = (y / img_h) * 100.0, (h / img_h) * 100.0
+                elif max(x + w, y + h) <= 1.5:
+                    x, y, w, h = x * 100.0, y * 100.0, w * 100.0, h * 100.0
+                return {
+                    "x": round(max(0.0, min(98.0, x)), 1),
+                    "y": round(max(0.0, min(98.0, y)), 1),
+                    "w": round(max(1.0, min(100.0 - x, w)), 1),
+                    "h": round(max(1.0, min(100.0 - y, h)), 1),
+                    "estimated": False,
+                }
+            except (TypeError, ValueError):
+                return None
+
+    if isinstance(raw_box, (list, tuple)) and len(raw_box) == 4:
+        try:
+            x1, y1, x2, y2 = [float(v) for v in raw_box]
+            max_val = max(x1, y1, x2, y2)
+            if max_val <= 1.5:
+                x1, y1, x2, y2 = x1 * 100.0, y1 * 100.0, x2 * 100.0, y2 * 100.0
+            elif max_val > 100.0 and img_w and img_h:
+                x1, x2 = (x1 / img_w) * 100.0, (x2 / img_w) * 100.0
+                y1, y2 = (y1 / img_h) * 100.0, (y2 / img_h) * 100.0
+            elif max_val > 100.0:
+                x1, y1, x2, y2 = [v / 10.0 for v in (x1, y1, x2, y2)]
+            if x2 > x1 and y2 > y1:
+                x = round(max(0.0, min(98.0, x1)), 1)
+                y = round(max(0.0, min(98.0, y1)), 1)
+                w = round(max(1.0, min(100.0 - x, x2 - x1)), 1)
+                h = round(max(1.0, min(100.0 - y, y2 - y1)), 1)
+                return {"x": x, "y": y, "w": w, "h": h, "estimated": False}
+        except (TypeError, ValueError):
+            return None
+
+    raw_poly = entry.get("polygon") or entry.get("points")
+    if isinstance(raw_poly, list) and len(raw_poly) >= 3:
+        try:
+            pts = []
+            for p in raw_poly:
+                if isinstance(p, (list, tuple)) and len(p) >= 2:
+                    pts.append((float(p[0]), float(p[1])))
+                elif isinstance(p, dict) and "x" in p and "y" in p:
+                    pts.append((float(p["x"]), float(p["y"])))
+            if len(pts) >= 3:
+                xs = [p[0] for p in pts]
+                ys = [p[1] for p in pts]
+                max_xy = max(max(xs), max(ys))
+                if max_xy <= 1.5:
+                    xs = [x * 100.0 for x in xs]
+                    ys = [y * 100.0 for y in ys]
+                elif max_xy > 100.0 and img_w and img_h:
+                    xs = [(x / img_w) * 100.0 for x in xs]
+                    ys = [(y / img_h) * 100.0 for y in ys]
+                x1, x2 = max(0.0, min(xs)), min(100.0, max(xs))
+                y1, y2 = max(0.0, min(ys)), min(100.0, max(ys))
+                if x2 > x1 and y2 > y1:
+                    return {
+                        "x": round(x1, 1),
+                        "y": round(y1, 1),
+                        "w": round(max(1.0, x2 - x1), 1),
+                        "h": round(max(1.0, y2 - y1), 1),
+                        "estimated": False,
+                    }
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _parse_pugarch_item(
+    item: Dict[str, Any],
+    camera_id: str,
+    img_w: Optional[int] = None,
+    img_h: Optional[int] = None,
+) -> Dict[str, Any]:
     """Convert a single Pugarch Cloud Run /predict response object into SaafAI format."""
     if not isinstance(item, dict) or not isinstance(item.get("score"), (int, float)):
         raise ValueError(f"Invalid Pugarch scoring item: {item!r}")
@@ -369,6 +464,15 @@ def _parse_pugarch_item(item: Dict[str, Any], camera_id: str) -> Dict[str, Any]:
 
     metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
     breakdown = metadata.get("breakdown") if isinstance(metadata.get("breakdown"), list) else []
+    extra_detections = (
+        item.get("detections")
+        or item.get("boxes")
+        or metadata.get("detections")
+        or metadata.get("boxes")
+        or []
+    )
+    if not isinstance(extra_detections, list):
+        extra_detections = []
 
     issues: List[str] = []
     score_deductions: List[Dict[str, Any]] = []
@@ -408,6 +512,18 @@ def _parse_pugarch_item(item: Dict[str, Any], camera_id: str) -> Dict[str, Any]:
                 pts = max(1, total_deducted // max(1, len(breakdown)))
             allocated += pts
 
+            # Try to attach a real box/polygon if include_boxes returned coordinates
+            real_region = _extract_pugarch_box_region(entry, img_w, img_h)
+            if real_region is None and extra_detections:
+                for det in extra_detections:
+                    if not isinstance(det, dict):
+                        continue
+                    det_cls = str(det.get("class") or det.get("label") or "").lower()
+                    if det_cls and det_cls == raw_cls.lower():
+                        real_region = _extract_pugarch_box_region(det, img_w, img_h)
+                        if real_region:
+                            break
+
             issues.append(f"{count}x {cls_label} ({conf_pct}% conf)")
             if pts > 0:
                 score_deductions.append({
@@ -419,7 +535,7 @@ def _parse_pugarch_item(item: Dict[str, Any], camera_id: str) -> Dict[str, Any]:
                     "points_deducted": pts,
                     "severity": _severity_for_points(pts),
                     "location": "Detected by Pugarch C-Score",
-                    "region": _default_region_for_location(cls_label, idx),
+                    "region": real_region or _default_region_for_location(cls_label, idx),
                 })
 
     if not score_deductions and total_deducted > 0:
@@ -472,13 +588,28 @@ def _pugarch_analyze(
     ext = "png" if "png" in (mime_type or "").lower() else "jpg"
     filename = f"{camera_id or 'frame'}.{ext}"
 
+    # Best-effort image dimensions so pixel-space YOLO boxes convert cleanly to %
+    img_w: Optional[int] = None
+    img_h: Optional[int] = None
+    try:
+        import cv2
+        import numpy as np
+
+        arr = np.frombuffer(image_bytes, dtype=np.uint8)
+        decoded = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if decoded is not None:
+            img_h, img_w = decoded.shape[:2]
+    except Exception:
+        pass
+
     last_error: Optional[Exception] = None
 
-    # Method 1: Upload raw image bytes directly as multipart FormData ("images")
+    # Method 1: Upload raw image bytes directly as multipart FormData ("images") with include_boxes=true
     try:
         resp = requests.post(
             endpoint,
             files=[("images", (filename, image_bytes, mime_type or "image/jpeg"))],
+            data={"include_boxes": "true"},
             headers={"User-Agent": "SaafAI-CCTV/3.0"},
             timeout=30,
         )
@@ -486,7 +617,7 @@ def _pugarch_analyze(
         data = resp.json()
         if not isinstance(data, list) or not data:
             raise ValueError(f"Unexpected /predict response format: {data!r}")
-        return _parse_pugarch_item(data[0], camera_id)
+        return _parse_pugarch_item(data[0], camera_id, img_w=img_w, img_h=img_h)
     except Exception as exc:
         last_error = exc
 
@@ -495,7 +626,7 @@ def _pugarch_analyze(
         try:
             resp = requests.post(
                 endpoint,
-                json={"images": [image_url]},
+                json={"images": [image_url], "include_boxes": True},
                 headers={
                     "Content-Type": "application/json",
                     "User-Agent": "SaafAI-CCTV/3.0",
@@ -506,7 +637,7 @@ def _pugarch_analyze(
             data = resp.json()
             if not isinstance(data, list) or not data:
                 raise ValueError(f"Unexpected /predict URL response format: {data!r}")
-            return _parse_pugarch_item(data[0], camera_id)
+            return _parse_pugarch_item(data[0], camera_id, img_w=img_w, img_h=img_h)
         except Exception as exc:
             last_error = exc
 
