@@ -43,17 +43,59 @@
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+    html {
+      scroll-behavior: smooth;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
       background:
-        radial-gradient(900px 420px at 88% -80px, rgba(47, 102, 208, 0.14), transparent 70%),
-        radial-gradient(700px 360px at 8% 0px, rgba(56, 189, 248, 0.10), transparent 70%),
+        radial-gradient(960px 460px at 88% -80px, rgba(47, 102, 208, 0.16), transparent 70%),
+        radial-gradient(760px 400px at 6% 40px, rgba(56, 189, 248, 0.12), transparent 70%),
+        radial-gradient(600px 320px at 50% 100%, rgba(99, 102, 241, 0.06), transparent 75%),
         var(--bg);
       color: var(--text);
       font-family: var(--font);
       min-height: 100vh;
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sleek thin scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.32);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(47, 102, 208, 0.5);
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+
+    /* Tasteful entrance animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes cardEnter {
+      from { opacity: 0; transform: translateY(16px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes pinPulse {
+      0%, 100% { box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28), 0 0 0 0 rgba(225, 29, 72, 0.45); }
+      50% { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.32), 0 0 0 6px rgba(225, 29, 72, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
 
     /* Header */
@@ -243,6 +285,7 @@
       box-shadow: var(--shadow-md);
       margin-bottom: 22px;
       overflow: hidden;
+      animation: fadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .hero::after {
       content: "";
@@ -462,12 +505,13 @@
       box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
-      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      animation: cardEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
     }
     .frame-card:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-md);
-      border-color: #c7d9fb;
+      transform: translateY(-4px);
+      box-shadow: 0 14px 30px -10px rgba(37, 99, 235, 0.16), 0 4px 10px rgba(15, 23, 42, 0.05);
+      border-color: #b7cef9;
     }
     .frame-card.selected {
       border-color: var(--brand);
@@ -893,19 +937,106 @@
       color: var(--text-muted);
     }
     .annotate-stage-wrap {
+      position: relative;
       display: flex;
       justify-content: center;
-      background: #eef3fb;
+      align-items: center;
+      background: linear-gradient(145deg, #edf2fb 0%, #e4ecf8 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 0;
       overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      cursor: zoom-in;
+    }
+    .annotate-stage-wrap.is-zoomed {
+      cursor: grab;
+    }
+    .annotate-stage-wrap.is-dragging {
+      cursor: grabbing;
+    }
+    .annotate-zoom-canvas {
+      transform-origin: center center;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      max-width: 100%;
+    }
+    .annotate-zoom-canvas.no-trans {
+      transition: none;
     }
     .annotate-stage {
       position: relative;
       display: inline-block;
       max-width: 100%;
       line-height: 0;
+    }
+    .zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      box-shadow: var(--shadow-sm);
+    }
+    .zoom-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .zoom-btn:hover {
+      background: var(--brand-soft);
+      color: var(--brand-dark);
+    }
+    .zoom-btn:active { transform: scale(0.94); }
+    .zoom-level {
+      min-width: 44px;
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: var(--font-display);
+      color: var(--text-secondary);
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 4px 5px;
+      border-radius: 7px;
+    }
+    .zoom-level:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+    .zoom-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(11, 18, 32, 0.66);
+      color: #f8fafc;
+      font-size: 0.68rem;
+      font-weight: 600;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+      z-index: 6;
+      opacity: 0.9;
     }
     .detail-image {
       display: block;
@@ -914,6 +1045,76 @@
       max-height: 380px;
       height: auto;
       margin: 0 auto;
+    }
+
+    /* Fullscreen Zoom Lightbox */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(7, 11, 20, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      flex-direction: column;
+      overscroll-behavior: contain;
+    }
+    .lightbox-backdrop.open { display: flex; }
+    .lightbox-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      color: #f8fafc;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .lightbox-bar .title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lightbox-stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      cursor: zoom-in;
+    }
+    .lightbox-stage.is-zoomed { cursor: grab; }
+    .lightbox-stage.is-dragging { cursor: grabbing; }
+    .lightbox-canvas {
+      transform-origin: center center;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lightbox-canvas.no-trans { transition: none; }
+    .lightbox-img {
+      max-width: 96vw;
+      max-height: 82dvh;
+      display: block;
+      border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+    .lightbox-footer {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
     }
     .anno-layer {
       position: absolute;
@@ -967,6 +1168,7 @@
       color: #fff;
       background: var(--red);
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+      animation: pinPulse 2.6s ease-in-out infinite;
       white-space: nowrap;
     }
     .anno-box.minor .anno-pin { background: var(--amber); }
@@ -1637,6 +1839,30 @@
     </div>
   </div>
 
+  <!-- Fullscreen Zoomable Lightbox -->
+  <div class="lightbox-backdrop" id="lightboxModal" role="dialog" aria-modal="true" aria-label="Zoomed frame view">
+    <div class="lightbox-bar">
+      <span class="title" id="lightboxTitle">Frame Zoom</span>
+      <button class="btn btn-icon" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2);color:#fff;" onclick="closeLightbox()" aria-label="Close zoom">✕</button>
+    </div>
+    <div class="lightbox-stage" id="lightboxStage">
+      <div class="lightbox-canvas" id="lightboxCanvas">
+        <div class="annotate-stage" id="lightboxAnnotateStage">
+          <img class="lightbox-img" id="lightboxImg" src="" alt="Zoomed frame" />
+          <div class="anno-layer" id="lightboxAnnoLayer"></div>
+        </div>
+      </div>
+    </div>
+    <div class="lightbox-footer">
+      <div class="zoom-controls">
+        <button type="button" class="zoom-btn" id="lbZoomOutBtn" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" class="zoom-level" id="lbZoomResetBtn" title="Reset zoom">100%</button>
+        <button type="button" class="zoom-btn" id="lbZoomInBtn" title="Zoom in" aria-label="Zoom in">+</button>
+      </div>
+      <span style="color:#cbd5e1;font-size:0.75rem;">Pinch / scroll to zoom · Drag to pan</span>
+    </div>
+  </div>
+
   <!-- Toasts -->
   <div class="toast-wrap" id="toastWrap"></div>
 
@@ -1695,7 +1921,7 @@
     }
 
     function syncBodyScrollLock() {
-      const anyOpen = document.querySelector(".modal-backdrop.open") !== null;
+      const anyOpen = document.querySelector(".modal-backdrop.open, .lightbox-backdrop.open") !== null;
       document.body.classList.toggle("modal-open", anyOpen);
     }
 
@@ -1902,15 +2128,16 @@
         return;
       }
 
-      grid.innerHTML = state.filtered.map((f) => {
+      grid.innerHTML = state.filtered.map((f, idx) => {
         const isSel = state.selected.has(f.id);
         const deductions = getDeductions(f);
         const totalDeducted = Math.max(0, 100 - Number(f.cleanliness_score || 0));
         const previewDeds = deductions.slice(0, 2);
         const extraCount = Math.max(0, deductions.length - 2);
+        const delayMs = Math.min(idx * 35, 280);
 
         return `
-          <article class="frame-card ${isSel ? "selected" : ""}" data-id="${f.id}">
+          <article class="frame-card ${isSel ? "selected" : ""}" data-id="${f.id}" style="animation-delay:${delayMs}ms;">
             <div class="frame-media" onclick="openDetail(${f.id})">
               <div class="select-check" role="checkbox" aria-checked="${isSel}" title="Select frame"
                    onclick="event.stopPropagation(); toggleSelect(${f.id})">
@@ -2059,6 +2286,188 @@
       }
     }
 
+    /* Reusable Zoom & Pan Controller (Wheel, Drag, Double-tap, Pinch) */
+    function attachZoomPan(container, canvas, labelBtn, opts = {}) {
+      const minScale = 1;
+      const maxScale = opts.maxScale || 4;
+      let scale = 1;
+      let tx = 0;
+      let ty = 0;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startTx = 0;
+      let startTy = 0;
+      let pinchStartDist = 0;
+      let pinchStartScale = 1;
+      let lastTap = 0;
+
+      function clampTranslate() {
+        if (scale <= 1.01) {
+          tx = 0;
+          ty = 0;
+          return;
+        }
+        const rect = container.getBoundingClientRect();
+        const maxX = Math.max(0, (rect.width * (scale - 1)) / 2 + 40);
+        const maxY = Math.max(0, (rect.height * (scale - 1)) / 2 + 40);
+        tx = Math.max(-maxX, Math.min(maxX, tx));
+        ty = Math.max(-maxY, Math.min(maxY, ty));
+      }
+
+      function apply(skipTrans = false) {
+        clampTranslate();
+        canvas.classList.toggle("no-trans", skipTrans);
+        canvas.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+        container.classList.toggle("is-zoomed", scale > 1.01);
+        if (labelBtn) labelBtn.textContent = `${Math.round(scale * 100)}%`;
+      }
+
+      function zoomTo(nextScale, skipTrans = false) {
+        scale = Math.max(minScale, Math.min(maxScale, nextScale));
+        if (scale <= 1.01) {
+          scale = 1;
+          tx = 0;
+          ty = 0;
+        }
+        apply(skipTrans);
+      }
+
+      container.addEventListener("wheel", (e) => {
+        if (!e.ctrlKey && scale <= 1 && Math.abs(e.deltaY) < 40 && !opts.alwaysWheelZoom) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.35 : -0.35;
+        zoomTo(scale + delta, true);
+      }, { passive: false });
+
+      container.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        if (scale > 1.1) zoomTo(1);
+        else zoomTo(2.2);
+      });
+
+      container.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".anno-box") || e.target.closest(".zoom-controls")) return;
+        if (scale <= 1.01) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startTx = tx;
+        startTy = ty;
+        container.classList.add("is-dragging");
+        container.setPointerCapture?.(e.pointerId);
+      });
+
+      container.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        tx = startTx + (e.clientX - startX);
+        ty = startTy + (e.clientY - startY);
+        apply(true);
+      });
+
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        container.classList.remove("is-dragging");
+      };
+      container.addEventListener("pointerup", endDrag);
+      container.addEventListener("pointercancel", endDrag);
+      container.addEventListener("pointerleave", endDrag);
+
+      // Mobile pinch-to-zoom & double-tap
+      container.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchStartDist = Math.hypot(dx, dy);
+          pinchStartScale = scale;
+        } else if (e.touches.length === 1) {
+          const now = Date.now();
+          if (now - lastTap < 280 && !e.target.closest(".anno-box")) {
+            zoomTo(scale > 1.1 ? 1 : 2.2);
+          }
+          lastTap = now;
+        }
+      }, { passive: true });
+
+      container.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          zoomTo(pinchStartScale * (dist / pinchStartDist), true);
+        }
+      }, { passive: false });
+
+      container.addEventListener("touchend", () => {
+        pinchStartDist = 0;
+      }, { passive: true });
+
+      return {
+        zoomIn: () => zoomTo(scale + 0.5),
+        zoomOut: () => zoomTo(scale - 0.5),
+        reset: () => zoomTo(1),
+      };
+    }
+
+    let lbZoomCtrl = null;
+    function openLightbox(frameId) {
+      const f = state.frames.find((x) => x.id === frameId);
+      if (!f) return;
+      const deductions = getDeductions(f);
+      $("lightboxTitle").textContent = `${f.camera_id} — ${f.company_id} (${f.cleanliness_score}/100)`;
+      $("lightboxImg").src = f.image_url;
+      $("lightboxAnnoLayer").innerHTML = deductions.map((d, idx) => {
+        const r = d.region || defaultRegionFor(d.location || d.reason, idx);
+        const flipDown = Number(r.y) < 34 ? "flip-down" : "";
+        const alignClass = Number(r.x) < 22 ? "align-left" : (Number(r.x) + Number(r.w) > 78 ? "align-right" : "");
+        const exactClass = r.estimated ? "" : "ai-exact";
+        return `
+          <div class="anno-box ${esc(d.severity || "minor")} ${exactClass} ${flipDown} ${alignClass}"
+               style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;">
+            <span class="anno-pin">#${idx + 1} · −${d.points_deducted}</span>
+            <div class="anno-tooltip">
+              <div class="anno-tip-head">
+                <span>${esc(d.category || "Issue")}</span>
+                <span class="anno-tip-pts">−${d.points_deducted} pts</span>
+              </div>
+              <div>${esc(d.reason)}</div>
+              <div class="anno-tip-meta">
+                <span>${esc(d.location || "Camera frame")}</span>
+                <span>${r.estimated ? "Approx. zone" : "Exact AI bbox"}</span>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+      $("lightboxModal").classList.add("open");
+      if (!lbZoomCtrl) {
+        lbZoomCtrl = attachZoomPan(
+          $("lightboxStage"),
+          $("lightboxCanvas"),
+          $("lbZoomResetBtn"),
+          { alwaysWheelZoom: true, maxScale: 5 }
+        );
+        $("lbZoomInBtn").addEventListener("click", () => lbZoomCtrl.zoomIn());
+        $("lbZoomOutBtn").addEventListener("click", () => lbZoomCtrl.zoomOut());
+        $("lbZoomResetBtn").addEventListener("click", () => lbZoomCtrl.reset());
+      } else {
+        lbZoomCtrl.reset();
+      }
+      syncBodyScrollLock();
+    }
+
+    function closeLightbox() {
+      $("lightboxModal").classList.remove("open");
+      syncBodyScrollLock();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("lightboxModal").classList.contains("open")) {
+        closeLightbox();
+      }
+    });
+
     function openDetail(id) {
       const f = state.frames.find((x) => x.id === id);
       if (!f) return;
@@ -2121,18 +2530,28 @@
         ` : ""}
 
         <div class="annotate-toolbar">
-          <span>${deductions.length ? "Hover or tap any highlighted area on the image to inspect score deduction details." : "No litter boxes detected in this frame."}</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <div class="zoom-controls">
+            <button type="button" class="zoom-btn" id="detailZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+            <button type="button" class="zoom-level" id="detailZoomReset" title="Reset zoom">100%</button>
+            <button type="button" class="zoom-btn" id="detailZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+            <button type="button" class="zoom-btn" onclick="openLightbox(${f.id})" title="Fullscreen zoom" aria-label="Fullscreen zoom">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             ${deductions.length ? `<button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>` : ""}
             <button type="button" class="btn btn-sm" onclick="reanalyzeFrame(${f.id}, this)">Re-analyze (AI)</button>
           </div>
         </div>
 
-        <div class="annotate-stage-wrap" onclick="setActiveDeduction(null)">
-          <div class="annotate-stage">
-            <img class="detail-image" src="${esc(f.image_url)}" alt="${esc(f.camera_id)}" />
-            ${deductions.length ? `<div class="anno-layer" id="annoLayer">${annotationsHtml}</div>` : ""}
+        <div class="annotate-stage-wrap" id="detailZoomWrap" onclick="setActiveDeduction(null)">
+          <div class="annotate-zoom-canvas" id="detailZoomCanvas">
+            <div class="annotate-stage">
+              <img class="detail-image" src="${esc(f.image_url)}" alt="${esc(f.camera_id)}" draggable="false" />
+              ${deductions.length ? `<div class="anno-layer" id="annoLayer">${annotationsHtml}</div>` : ""}
+            </div>
           </div>
+          <span class="zoom-hint">Double-tap / pinch to zoom</span>
         </div>
 
         <div class="score-equation">
@@ -2198,6 +2617,17 @@
         <button class="btn btn-danger" onclick="deleteSingle(${f.id}, true)">Delete</button>
       `;
       openModal("detailModal");
+
+      // Attach inline zoom/pan controller for this frame
+      const zCtrl = attachZoomPan(
+        $("detailZoomWrap"),
+        $("detailZoomCanvas"),
+        $("detailZoomReset"),
+        { maxScale: 4 }
+      );
+      $("detailZoomIn").addEventListener("click", (e) => { e.stopPropagation(); zCtrl.zoomIn(); });
+      $("detailZoomOut").addEventListener("click", (e) => { e.stopPropagation(); zCtrl.zoomOut(); });
+      $("detailZoomReset").addEventListener("click", (e) => { e.stopPropagation(); zCtrl.reset(); });
     }
 
     /* Edit Modal */
