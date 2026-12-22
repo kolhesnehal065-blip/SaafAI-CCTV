@@ -9,47 +9,63 @@ import uuid
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from ai_analyzer import analyze_frame
-from cloudinary_storage import is_cloudinary_configured, upload_image_to_cloudinary
+from cloudinary_storage import (
+    delete_image_from_cloudinary,
+    is_cloudinary_configured,
+    upload_image_to_cloudinary,
+)
 from database import (
     DuplicateCameraError,
     create_camera,
     delete_camera,
+    delete_frame,
+    delete_frames_bulk,
     get_camera,
     get_frame,
+    get_frames_by_ids,
     get_stats,
     init_db,
     insert_frame,
     list_cameras,
     list_frames,
     update_camera,
+    update_frame,
 )
 from stream_manager import mask_stream_url, stream_manager
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
-STATIC_INDEX = BASE_DIR / "static" / "index.html"
+STATIC_DIR = BASE_DIR / "static"
+STATIC_INDEX = STATIC_DIR / "index.html"
+STREAM_WORKERS_ENABLED = os.getenv("ENABLE_STREAM_WORKERS", "false").strip().lower() == "true"
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
-    stream_manager.start_all()
+    if STREAM_WORKERS_ENABLED:
+        stream_manager.start_all()
     try:
         yield
     finally:
-        stream_manager.stop_all()
+        if STREAM_WORKERS_ENABLED:
+            stream_manager.stop_all()
 
 
 app = FastAPI(
-    title="SaafAI CCTV — Operations Center",
-    version="2.0.0",
-    description="Real-time multi-company CCTV stream monitoring, AI cleanliness analysis, and Cloudinary archival.",
+    title="saafAI CCTV — Cleanliness Archive",
+    version="3.0.0",
+    description="AI-powered CCTV captured frame archive, cleanliness score deduction insights, and full frame CRUD management.",
     lifespan=lifespan,
 )
+
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 class CameraCreate(BaseModel):
@@ -70,6 +86,29 @@ class CameraUpdate(BaseModel):
     capture_interval_seconds: Optional[int] = Field(default=None, ge=5, le=86400)
     is_active: Optional[bool] = None
     capture_enabled: Optional[bool] = None
+
+
+class ScoreDeductionItem(BaseModel):
+    category: str = Field(default="Other", max_length=64)
+    reason: str = Field(..., min_length=1, max_length=300)
+    points_deducted: int = Field(..., ge=1, le=100)
+    severity: Optional[str] = Field(default=None, max_length=24)
+    location: str = Field(default="Camera frame", max_length=120)
+
+
+class FrameUpdate(BaseModel):
+    company_id: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    camera_id: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    cleanliness_score: Optional[int] = Field(default=None, ge=0, le=100)
+    is_clean: Optional[bool] = None
+    status: Optional[str] = Field(default=None, pattern="^(clean|needs_attention|critical)$")
+    summary: Optional[str] = Field(default=None, max_length=1000)
+    issues: Optional[list[str]] = None
+    score_deductions: Optional[list[ScoreDeductionItem]] = None
+
+
+class BulkFrameIds(BaseModel):
+    ids: list[int] = Field(..., min_length=1, max_length=200)
 
 
 def _serialize_camera(cam: Dict[str, Any]) -> Dict[str, Any]:
@@ -93,7 +132,8 @@ def health():
         "storage": "cloudinary" if is_cloudinary_configured() else "unconfigured",
         "cloudinary_configured": is_cloudinary_configured(),
         "total_cameras": len(cameras),
-        "active_streams": stream_manager.active_count(),
+        "stream_workers_enabled": STREAM_WORKERS_ENABLED,
+        "active_streams": stream_manager.active_count() if STREAM_WORKERS_ENABLED else 0,
     }
 
 
@@ -122,7 +162,8 @@ async def api_create_camera(payload: CameraCreate):
             status_code=409,
             detail=f"Camera '{payload.camera_id}' already exists for company '{payload.company_id}'.",
         )
-    stream_manager.sync_camera(cam)
+    if STREAM_WORKERS_ENABLED:
+        stream_manager.sync_camera(cam)
     return _serialize_camera(cam)
 
 
@@ -138,7 +179,7 @@ async def api_update_camera(cam_db_id: int, payload: CameraUpdate):
             status_code=409,
             detail="Another camera with the same company_id and camera_id already exists.",
         )
-    if updated:
+    if updated and STREAM_WORKERS_ENABLED:
         stream_manager.sync_camera(updated)
     return _serialize_camera(updated)
 
@@ -147,7 +188,8 @@ async def api_update_camera(cam_db_id: int, payload: CameraUpdate):
 async def api_delete_camera(cam_db_id: int):
     if not get_camera(cam_db_id):
         raise HTTPException(status_code=404, detail="Camera not found.")
-    stream_manager.remove_camera(cam_db_id)
+    if STREAM_WORKERS_ENABLED:
+        stream_manager.remove_camera(cam_db_id)
     delete_camera(cam_db_id)
     return {"deleted": True, "id": cam_db_id}
 
@@ -274,9 +316,12 @@ async def analyze_uploaded_frame(
         "ai_mode": analysis["ai_mode"],
         "model_name": analysis["model_name"],
         "cleanliness_score": analysis["cleanliness_score"],
+        "base_score": 100,
+        "total_deducted": max(0, 100 - int(analysis["cleanliness_score"])),
         "is_clean": analysis["is_clean"],
         "status": analysis["status"],
         "issues": analysis["issues"],
+        "score_deductions": analysis.get("score_deductions", []),
         "summary": analysis["summary"],
     }
 
@@ -304,6 +349,86 @@ def get_single_frame(frame_id: int):
     if not frame:
         raise HTTPException(status_code=404, detail="Frame not found")
     return frame
+
+
+@app.patch("/api/v1/frames/{frame_id}")
+def api_update_frame(frame_id: int, payload: FrameUpdate):
+    existing = get_frame(frame_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Frame not found")
+    updates = payload.model_dump(exclude_unset=True)
+    if "score_deductions" in updates and updates["score_deductions"] is not None:
+        updates["score_deductions"] = [
+            d.model_dump() if hasattr(d, "model_dump") else d
+            for d in payload.score_deductions or []
+        ]
+    updated = update_frame(frame_id, updates)
+    return updated
+
+
+@app.delete("/api/v1/frames/{frame_id}")
+async def api_delete_frame(frame_id: int):
+    deleted = delete_frame(frame_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Frame not found")
+    public_id = deleted.get("cloudinary_public_id")
+    if public_id:
+        try:
+            await asyncio.to_thread(delete_image_from_cloudinary, public_id)
+        except Exception:
+            pass
+    return {"deleted": True, "id": frame_id}
+
+
+@app.post("/api/v1/frames/bulk-delete")
+async def api_bulk_delete_frames(payload: BulkFrameIds):
+    unique_ids = list(dict.fromkeys(payload.ids))
+    deleted_rows = delete_frames_bulk(unique_ids)
+    for row in deleted_rows:
+        public_id = row.get("cloudinary_public_id")
+        if public_id:
+            try:
+                await asyncio.to_thread(delete_image_from_cloudinary, public_id)
+            except Exception:
+                pass
+    return {
+        "deleted_count": len(deleted_rows),
+        "deleted_ids": [int(r["id"]) for r in deleted_rows],
+    }
+
+
+@app.post("/api/v1/frames/share")
+def api_share_frames(payload: BulkFrameIds):
+    unique_ids = list(dict.fromkeys(payload.ids))
+    frames = get_frames_by_ids(unique_ids)
+    if not frames:
+        raise HTTPException(status_code=404, detail="No matching frames found.")
+
+    lines = [
+        f"saafAI Cleanliness Report ({len(frames)} frame{'s' if len(frames) != 1 else ''})",
+        "=" * 42,
+    ]
+    for f in frames:
+        lines.append(
+            f"\n• [{f['company_id']} / {f['camera_id']}] Score: {f['cleanliness_score']}/100 ({f['status'].replace('_', ' ').upper()})"
+        )
+        lines.append(f"  Captured: {f['captured_at']}")
+        lines.append(f"  Summary: {f['summary']}")
+        deductions = f.get("score_deductions") or []
+        if deductions:
+            lines.append("  Score Deductions:")
+            for d in deductions:
+                lines.append(
+                    f"    - -{d['points_deducted']} pts [{d['category']}]: {d['reason']}"
+                )
+        lines.append(f"  Image: {f['image_url']}")
+
+    return {
+        "count": len(frames),
+        "title": f"saafAI Report ({len(frames)} Frame{'s' if len(frames) != 1 else ''})",
+        "text": "\n".join(lines),
+        "urls": [f["image_url"] for f in frames if f.get("image_url")],
+    }
 
 
 @app.get("/api/v1/stats")

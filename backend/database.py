@@ -7,6 +7,8 @@ import psycopg
 from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 
+from ai_analyzer import normalize_score_deductions
+
 
 class DuplicateCameraError(Exception):
     """Raised when a camera with the same (company_id, camera_id) already exists."""
@@ -252,9 +254,16 @@ def insert_frame(record: Dict[str, Any]) -> int:
 def _row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
     data = dict(row)
     data["is_clean"] = bool(data["is_clean"])
-    data["issues"] = json.loads(data.pop("issues_json") or "[]")
+    issues = json.loads(data.pop("issues_json") or "[]")
+    data["issues"] = issues
     raw = data.pop("raw_response_json", None)
-    data["raw_response"] = json.loads(raw) if raw else None
+    raw_obj = json.loads(raw) if raw else None
+    data["raw_response"] = raw_obj
+    score = int(data.get("cleanliness_score", 0))
+    raw_deductions = raw_obj.get("score_deductions") if isinstance(raw_obj, dict) else None
+    data["score_deductions"] = normalize_score_deductions(raw_deductions, score, issues)
+    data["base_score"] = 100
+    data["total_deducted"] = max(0, 100 - max(0, min(100, score)))
     return data
 
 
@@ -297,6 +306,126 @@ def get_frame(frame_id: int) -> Optional[Dict[str, Any]]:
             cur.execute("SELECT * FROM frame_analyses WHERE id = %s", (frame_id,))
             row = cur.fetchone()
     return _row_to_dict(row) if row else None
+
+
+def get_frames_by_ids(frame_ids: List[int]) -> List[Dict[str, Any]]:
+    """Return analyzed frames matching the given IDs."""
+    if not frame_ids:
+        return []
+    with _get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM frame_analyses WHERE id = ANY(%s) ORDER BY id DESC",
+                (frame_ids,),
+            )
+            rows = cur.fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+def update_frame(frame_id: int, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Update editable fields on a frame analysis record."""
+    existing = get_frame(frame_id)
+    if not existing:
+        return None
+
+    fields: List[str] = []
+    values: List[Any] = []
+
+    new_score = existing["cleanliness_score"]
+    if "cleanliness_score" in updates and updates["cleanliness_score"] is not None:
+        new_score = max(0, min(100, int(updates["cleanliness_score"])))
+        fields.append("cleanliness_score = %s")
+        values.append(new_score)
+
+    if "is_clean" in updates and updates["is_clean"] is not None:
+        fields.append("is_clean = %s")
+        values.append(bool(updates["is_clean"]))
+    elif "cleanliness_score" in updates and updates["cleanliness_score"] is not None:
+        fields.append("is_clean = %s")
+        values.append(new_score >= 75)
+
+    if "status" in updates and updates["status"] is not None:
+        fields.append("status = %s")
+        values.append(str(updates["status"]).strip())
+    elif "cleanliness_score" in updates and updates["cleanliness_score"] is not None:
+        derived_status = "clean" if new_score >= 75 else ("needs_attention" if new_score >= 45 else "critical")
+        fields.append("status = %s")
+        values.append(derived_status)
+
+    for str_key in ("company_id", "camera_id", "summary"):
+        if str_key in updates and updates[str_key] is not None:
+            fields.append(f"{str_key} = %s")
+            values.append(str(updates[str_key]).strip())
+
+    new_issues = existing["issues"]
+    if "issues" in updates and updates["issues"] is not None:
+        new_issues = [str(item).strip() for item in updates["issues"] if str(item).strip()]
+        fields.append("issues_json = %s")
+        values.append(json.dumps(new_issues))
+
+    if (
+        "score_deductions" in updates
+        or "issues" in updates
+        or "cleanliness_score" in updates
+    ):
+        raw_obj = existing["raw_response"] if isinstance(existing["raw_response"], dict) else {}
+        incoming_deductions = updates.get("score_deductions")
+        if incoming_deductions is not None:
+            raw_obj["score_deductions"] = normalize_score_deductions(
+                incoming_deductions,
+                new_score,
+                new_issues,
+            )
+        else:
+            raw_obj["score_deductions"] = normalize_score_deductions(
+                None,
+                new_score,
+                new_issues,
+            )
+        fields.append("raw_response_json = %s")
+        values.append(json.dumps(raw_obj))
+
+    if not fields:
+        return existing
+
+    values.append(frame_id)
+    with _get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"UPDATE frame_analyses SET {', '.join(fields)} WHERE id = %s RETURNING *",
+                values,
+            )
+            row = cur.fetchone()
+        conn.commit()
+    return _row_to_dict(row) if row else None
+
+
+def delete_frame(frame_id: int) -> Optional[Dict[str, Any]]:
+    """Delete a single frame record and return its id and cloudinary_public_id."""
+    with _get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM frame_analyses WHERE id = %s RETURNING id, cloudinary_public_id",
+                (frame_id,),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    return dict(row) if row else None
+
+
+def delete_frames_bulk(frame_ids: List[int]) -> List[Dict[str, Any]]:
+    """Delete multiple frame records and return deleted ids and cloudinary_public_ids."""
+    if not frame_ids:
+        return []
+    with _get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM frame_analyses WHERE id = ANY(%s) RETURNING id, cloudinary_public_id",
+                (frame_ids,),
+            )
+            rows = cur.fetchall()
+        conn.commit()
+    return [dict(r) for r in rows]
 
 
 def get_stats(company_id: Optional[str] = None) -> Dict[str, Any]:

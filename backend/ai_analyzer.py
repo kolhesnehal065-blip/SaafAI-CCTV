@@ -1,18 +1,123 @@
 import hashlib
 import json
 import os
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 CLEANLINESS_PROMPT = """You are SaafAI, an AI CCTV cleanliness & hygiene inspector.
+Start from a base score of 100 and deduct points for every visible cleanliness or hygiene issue.
 Analyze this CCTV frame and return ONLY valid JSON with these exact keys:
 {
   "cleanliness_score": <integer 0 to 100>,
   "is_clean": <boolean, true if score >= 75>,
   "status": "<one of: clean, needs_attention, critical>",
   "issues": [<short strings describing any litter, overflowing bins, spills, clutter, or hygiene issues; empty list if clean>],
+  "score_deductions": [
+    {
+      "category": "<one of: Litter, Waste Bin, Spill, Clutter, Surface Dirt, Odor/Hygiene, Other>",
+      "reason": "<clear, specific explanation of what caused the point deduction>",
+      "points_deducted": <positive integer>,
+      "severity": "<one of: minor, moderate, major, critical>",
+      "location": "<brief area in the frame, e.g. near entrance, center floor>"
+    }
+  ],
   "summary": "<1-2 concise sentences describing the scene and cleanliness state>"
 }
+Rules:
+- The sum of points_deducted across score_deductions should equal (100 - cleanliness_score).
+- If cleanliness_score is 100, return empty lists for both issues and score_deductions.
 """
+
+
+def _severity_for_points(points: int) -> str:
+    if points >= 25:
+        return "critical"
+    if points >= 15:
+        return "major"
+    if points >= 8:
+        return "moderate"
+    return "minor"
+
+
+def _guess_category(text: str) -> str:
+    low = (text or "").lower()
+    if any(k in low for k in ("bin", "trash", "garbage", "overflow")):
+        return "Waste Bin"
+    if any(k in low for k in ("spill", "wet", "liquid", "leak", "stain")):
+        return "Spill"
+    if any(k in low for k in ("clutter", "boxes", "debris", "mess", "pile")):
+        return "Clutter"
+    if any(k in low for k in ("dirt", "dust", "mud", "scuff", "mark", "floor")):
+        return "Surface Dirt"
+    if any(k in low for k in ("litter", "wrapper", "paper", "plastic", "bottle", "cup")):
+        return "Litter"
+    if any(k in low for k in ("odor", "hygiene", "sanit", "waste")):
+        return "Odor/Hygiene"
+    return "Other"
+
+
+def normalize_score_deductions(
+    raw_deductions: Any,
+    score: int,
+    issues: List[str],
+) -> List[Dict[str, Any]]:
+    """Return normalized structured score deductions, deriving sensible reasons if missing."""
+    safe_score = max(0, min(100, int(score)))
+    total_deducted = max(0, 100 - safe_score)
+
+    normalized: List[Dict[str, Any]] = []
+    if isinstance(raw_deductions, list):
+        for item in raw_deductions:
+            if not isinstance(item, dict):
+                continue
+            reason = str(item.get("reason", "")).strip()
+            if not reason:
+                continue
+            pts = max(1, int(item.get("points_deducted", 1) or 1))
+            category = str(item.get("category") or _guess_category(reason)).strip()
+            severity = str(item.get("severity") or _severity_for_points(pts)).strip().lower()
+            if severity not in ("minor", "moderate", "major", "critical"):
+                severity = _severity_for_points(pts)
+            location = str(item.get("location") or "Camera frame").strip()
+            normalized.append({
+                "category": category,
+                "reason": reason,
+                "points_deducted": pts,
+                "severity": severity,
+                "location": location,
+            })
+
+    if normalized:
+        return normalized
+
+    if total_deducted == 0:
+        return []
+
+    clean_issues = [str(i).strip() for i in (issues or []) if str(i).strip()]
+    if clean_issues:
+        count = len(clean_issues)
+        base_pts = total_deducted // count
+        remainder = total_deducted % count
+        derived: List[Dict[str, Any]] = []
+        for idx, issue_text in enumerate(clean_issues):
+            pts = base_pts + (1 if idx < remainder else 0)
+            if pts <= 0:
+                continue
+            derived.append({
+                "category": _guess_category(issue_text),
+                "reason": issue_text,
+                "points_deducted": pts,
+                "severity": _severity_for_points(pts),
+                "location": "Detected in frame",
+            })
+        return derived
+
+    return [{
+        "category": "General Hygiene",
+        "reason": "Overall cleanliness fell below the 100-point baseline score.",
+        "points_deducted": total_deducted,
+        "severity": _severity_for_points(total_deducted),
+        "location": "Overall scene",
+    }]
 
 
 def _mock_analyze(image_bytes: bytes, camera_id: str, fallback_reason: str = "") -> Dict[str, Any]:
@@ -22,30 +127,83 @@ def _mock_analyze(image_bytes: bytes, camera_id: str, fallback_reason: str = "")
 
     if bucket < 6:
         score = 82 + (digest[1] % 17)  # 82..98
+        deducted = 100 - score
         is_clean = True
         status = "clean"
-        issues = []
+        issues = ["light floor scuffs"] if deducted >= 8 else []
+        score_deductions = (
+            [{
+                "category": "Surface Dirt",
+                "reason": "Minor surface dust or light foot-traffic scuffs visible near walkway.",
+                "points_deducted": deducted,
+                "severity": _severity_for_points(deducted),
+                "location": "Main floor area",
+            }]
+            if deducted > 0
+            else []
+        )
         summary = (
             f"Demo AI: Area monitored by {camera_id} appears tidy with no visible litter or spills."
         )
     elif bucket < 9:
         score = 52 + (digest[1] % 20)  # 52..71
+        deducted = 100 - score
+        first = deducted // 2 + (deducted % 2)
+        second = deducted - first
         is_clean = False
         status = "needs_attention"
         issues = ["scattered litter", "minor clutter near walkway"]
+        score_deductions = [
+            {
+                "category": "Litter",
+                "reason": "Scattered paper/plastic litter spotted on the visible floor area.",
+                "points_deducted": first,
+                "severity": _severity_for_points(first),
+                "location": "Center floor",
+            },
+            {
+                "category": "Clutter",
+                "reason": "Misplaced items creating visual clutter along the walkway.",
+                "points_deducted": second,
+                "severity": _severity_for_points(second),
+                "location": "Walkway edge",
+            },
+        ]
         summary = (
             f"Demo AI: Minor litter detected in {camera_id} view; housekeeping attention recommended."
         )
     else:
         score = 25 + (digest[1] % 20)  # 25..44
+        deducted = 100 - score
+        first = int(deducted * 0.55)
+        second = deducted - first
         is_clean = False
         status = "critical"
         issues = ["overflowing waste bin", "heavy debris on floor"]
+        score_deductions = [
+            {
+                "category": "Waste Bin",
+                "reason": "Overflowing waste bin exceeding capacity and spilling outward.",
+                "points_deducted": first,
+                "severity": _severity_for_points(first),
+                "location": "Bin zone",
+            },
+            {
+                "category": "Clutter",
+                "reason": "Heavy debris accumulated across the floor requiring immediate cleanup.",
+                "points_deducted": second,
+                "severity": _severity_for_points(second),
+                "location": "Foreground floor",
+            },
+        ]
         summary = (
             f"Demo AI: Significant waste accumulation detected on {camera_id}; immediate cleanup needed."
         )
 
-    raw = {"demo_size_bytes": len(image_bytes)}
+    raw: Dict[str, Any] = {
+        "demo_size_bytes": len(image_bytes),
+        "score_deductions": score_deductions,
+    }
     if fallback_reason:
         raw["fallback_reason"] = fallback_reason
 
@@ -56,6 +214,7 @@ def _mock_analyze(image_bytes: bytes, camera_id: str, fallback_reason: str = "")
         "is_clean": is_clean,
         "status": status,
         "issues": issues,
+        "score_deductions": score_deductions,
         "summary": summary,
         "raw_response": raw,
     }
@@ -87,6 +246,12 @@ def _gemini_analyze(image_bytes: bytes, mime_type: str, api_key: str, model_name
     is_clean = bool(parsed.get("is_clean", score >= 75))
     status = str(parsed.get("status", "clean" if is_clean else "needs_attention"))
     issues = [str(item) for item in parsed.get("issues", [])]
+    score_deductions = normalize_score_deductions(
+        parsed.get("score_deductions"),
+        score,
+        issues,
+    )
+    parsed["score_deductions"] = score_deductions
     summary = str(parsed.get("summary", "Analysis completed."))
 
     return {
@@ -96,6 +261,7 @@ def _gemini_analyze(image_bytes: bytes, mime_type: str, api_key: str, model_name
         "is_clean": is_clean,
         "status": status,
         "issues": issues,
+        "score_deductions": score_deductions,
         "summary": summary,
         "raw_response": parsed,
     }
