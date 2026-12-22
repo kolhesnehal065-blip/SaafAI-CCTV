@@ -80,3 +80,24 @@ def delete_image_from_cloudinary(public_id: str) -> None:
 
     _configure_cloudinary()
     cloudinary.uploader.destroy(public_id, resource_type="image")
+
+
+def delete_images_from_cloudinary_bulk(public_ids: list[str]) -> None:
+    """Delete multiple images from Cloudinary efficiently in batches of 100 (best effort)."""
+    ids = [str(pid).strip() for pid in (public_ids or []) if str(pid or "").strip()]
+    if not ids or not is_cloudinary_configured():
+        return
+    import cloudinary.api
+    import cloudinary.uploader
+
+    _configure_cloudinary()
+    for i in range(0, len(ids), 100):
+        chunk = ids[i : i + 100]
+        try:
+            cloudinary.api.delete_resources(chunk, resource_type="image")
+        except Exception:
+            for pid in chunk:
+                try:
+                    cloudinary.uploader.destroy(pid, resource_type="image")
+                except Exception:
+                    pass

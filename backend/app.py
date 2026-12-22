@@ -8,7 +8,7 @@ from typing import Any, AsyncGenerator, Dict, Optional
 import uuid
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from ai_analyzer import analyze_frame
 from cloudinary_storage import (
     delete_image_from_cloudinary,
+    delete_images_from_cloudinary_bulk,
     is_cloudinary_configured,
     upload_image_to_cloudinary,
 )
@@ -110,7 +111,7 @@ class FrameUpdate(BaseModel):
 
 
 class BulkFrameIds(BaseModel):
-    ids: list[int] = Field(..., min_length=1, max_length=200)
+    ids: list[int] = Field(..., min_length=1, max_length=1000)
 
 
 def _serialize_camera(cam: Dict[str, Any]) -> Dict[str, Any]:
@@ -495,30 +496,27 @@ async def api_reanalyze_frame(frame_id: int):
 
 
 @app.delete("/api/v1/frames/{frame_id}")
-async def api_delete_frame(frame_id: int):
+async def api_delete_frame(frame_id: int, background_tasks: BackgroundTasks):
     deleted = delete_frame(frame_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Frame not found")
     public_id = deleted.get("cloudinary_public_id")
     if public_id:
-        try:
-            await asyncio.to_thread(delete_image_from_cloudinary, public_id)
-        except Exception:
-            pass
+        background_tasks.add_task(delete_image_from_cloudinary, public_id)
     return {"deleted": True, "id": frame_id}
 
 
 @app.post("/api/v1/frames/bulk-delete")
-async def api_bulk_delete_frames(payload: BulkFrameIds):
-    unique_ids = list(dict.fromkeys(payload.ids))
+async def api_bulk_delete_frames(payload: BulkFrameIds, background_tasks: BackgroundTasks):
+    unique_ids = list(dict.fromkeys(int(i) for i in payload.ids))
     deleted_rows = delete_frames_bulk(unique_ids)
-    for row in deleted_rows:
-        public_id = row.get("cloudinary_public_id")
-        if public_id:
-            try:
-                await asyncio.to_thread(delete_image_from_cloudinary, public_id)
-            except Exception:
-                pass
+    public_ids = [
+        str(r["cloudinary_public_id"])
+        for r in deleted_rows
+        if r.get("cloudinary_public_id")
+    ]
+    if public_ids:
+        background_tasks.add_task(delete_images_from_cloudinary_bulk, public_ids)
     return {
         "deleted_count": len(deleted_rows),
         "deleted_ids": [int(r["id"]) for r in deleted_rows],

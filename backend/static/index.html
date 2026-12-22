@@ -2330,6 +2330,28 @@
     </div>
   </div>
 
+  <!-- Delete Confirmation Modal (replaces browser confirm() so it works everywhere) -->
+  <div class="modal-backdrop" id="confirmDeleteModal">
+    <div class="modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="confirmDeleteTitle">
+      <div class="modal-header">
+        <h2 id="confirmDeleteTitle">Confirm Delete</h2>
+        <button class="btn btn-icon" data-close="confirmDeleteModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmDeleteMessage" style="margin:0;color:var(--text-secondary);font-size:0.94rem;line-height:1.5;">
+          Delete selected frames permanently?
+        </p>
+        <div style="padding:10px 12px;border-radius:12px;background:var(--red-soft);border:1px solid var(--red-border);color:#9f1239;font-size:0.8rem;font-weight:600;">
+          This permanently removes the frame records from PostgreSQL and queues Cloudinary image cleanup.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="confirmDeleteModal" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn btn-danger-solid" id="confirmDeleteBtn">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Fullscreen Zoomable Lightbox -->
   <div class="lightbox-backdrop" id="lightboxModal" role="dialog" aria-modal="true" aria-label="Zoomed frame view">
     <div class="lightbox-bar">
@@ -3321,40 +3343,95 @@
       }
     });
 
-    /* Delete (single & bulk) */
-    async function deleteSingle(id, fromModal = false) {
-      if (!confirm("Delete this captured frame permanently? This removes it from the database and Cloudinary.")) return;
+    /* Delete (single & bulk) with reliable in-app confirmation modal */
+    let pendingDeleteIds = [];
+    let pendingDeleteFromDetail = false;
+
+    function requestDeleteFrames(ids, fromModal = false) {
+      const cleanIds = [...new Set((ids || []).map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0))];
+      if (!cleanIds.length) {
+        showToast("No frames selected.", "error");
+        return;
+      }
+      pendingDeleteIds = cleanIds;
+      pendingDeleteFromDetail = !!fromModal;
+      const count = cleanIds.length;
+      $("confirmDeleteTitle").textContent = count === 1 ? "Delete Frame?" : `Delete ${count} Frames?`;
+      $("confirmDeleteMessage").textContent = count === 1
+        ? "Are you sure you want to permanently delete this captured frame?"
+        : `Are you sure you want to permanently delete all ${count} selected frames?`;
+      $("confirmDeleteBtn").disabled = false;
+      $("confirmDeleteBtn").textContent = count === 1 ? "Delete Frame" : `Delete All (${count})`;
+      openModal("confirmDeleteModal");
+    }
+
+    async function executePendingDelete() {
+      const ids = [...pendingDeleteIds];
+      if (!ids.length) {
+        closeModal("confirmDeleteModal");
+        return;
+      }
+      const btn = $("confirmDeleteBtn");
+      const cancelBtn = $("cancelDeleteBtn");
+      const bulkBtn = $("bulkDeleteBtn");
+      btn.disabled = true;
+      cancelBtn.disabled = true;
+      if (bulkBtn) bulkBtn.disabled = true;
+      btn.textContent = ids.length === 1 ? "Deleting..." : `Deleting ${ids.length}...`;
+
       try {
-        const res = await fetch(`/api/v1/frames/${id}`, { method: "DELETE" });
-        if (!res.ok) throw new Error("Delete failed.");
-        state.selected.delete(id);
-        if (fromModal) closeModal("detailModal");
-        showToast("Frame deleted.", "success");
+        let deletedIds = [];
+        if (ids.length === 1) {
+          const res = await fetch(`/api/v1/frames/${ids[0]}`, { method: "DELETE" });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Delete failed.");
+          deletedIds = [ids[0]];
+        } else {
+          const res = await fetch("/api/v1/frames/bulk-delete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Bulk delete failed.");
+          deletedIds = Array.isArray(data.deleted_ids) && data.deleted_ids.length ? data.deleted_ids : ids;
+        }
+
+        const deletedSet = new Set(deletedIds.map(Number));
+        state.frames = state.frames.filter((f) => !deletedSet.has(Number(f.id)));
+        deletedIds.forEach((id) => state.selected.delete(Number(id)));
+
+        closeModal("confirmDeleteModal");
+        if (pendingDeleteFromDetail) closeModal("detailModal");
+        applyFilters();
+        updateBulkBar();
+        showToast(
+          deletedIds.length === 1
+            ? "Frame deleted permanently."
+            : `Deleted all ${deletedIds.length} frames.`,
+          "success"
+        );
         await loadFrames();
       } catch (err) {
-        showToast(err.message, "error");
+        showToast(err.message || "Delete failed.", "error");
+      } finally {
+        pendingDeleteIds = [];
+        pendingDeleteFromDetail = false;
+        btn.disabled = false;
+        cancelBtn.disabled = false;
+        if (bulkBtn) bulkBtn.disabled = false;
       }
     }
 
-    async function deleteBulk() {
-      const ids = [...state.selected];
-      if (!ids.length) return;
-      if (!confirm(`Delete ${ids.length} selected frame${ids.length === 1 ? "" : "s"} permanently?`)) return;
-      try {
-        const res = await fetch("/api/v1/frames/bulk-delete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids }),
-        });
-        if (!res.ok) throw new Error("Bulk delete failed.");
-        const data = await res.json();
-        state.selected.clear();
-        showToast(`Deleted ${data.deleted_count} frame${data.deleted_count === 1 ? "" : "s"}.`, "success");
-        await loadFrames();
-      } catch (err) {
-        showToast(err.message, "error");
-      }
+    function deleteSingle(id, fromModal = false) {
+      requestDeleteFrames([id], fromModal);
     }
+
+    function deleteBulk() {
+      requestDeleteFrames([...state.selected], false);
+    }
+
+    $("confirmDeleteBtn").addEventListener("click", executePendingDelete);
 
     /* Share (single & bulk) */
     async function shareFrames(ids) {
