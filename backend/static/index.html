@@ -1037,9 +1037,9 @@
       position: fixed;
       inset: 0;
       z-index: 80;
-      background: rgba(11, 18, 32, 0.56);
-      backdrop-filter: blur(5px);
-      -webkit-backdrop-filter: blur(5px);
+      background: rgba(11, 18, 32, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -1049,19 +1049,19 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       background: var(--surface);
-      border-radius: 22px;
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow-lg);
+      border-radius: 24px;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 28px 70px -16px rgba(15, 23, 42, 0.28), 0 8px 24px -8px rgba(15, 23, 42, 0.12);
       width: 100%;
       max-width: 680px;
-      max-height: 90vh;
-      max-height: 90dvh;
+      max-height: 92vh;
+      max-height: 92dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      animation: modalIn 0.18s ease-out;
+      animation: modalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .modal.wide { max-width: 820px; }
+    .modal.wide { max-width: 860px; }
     .modal > form {
       display: flex;
       flex-direction: column;
@@ -1070,7 +1070,7 @@
       overflow: hidden;
     }
     @keyframes modalIn {
-      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      from { opacity: 0; transform: translateY(14px) scale(0.975); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .modal-header {
@@ -1080,15 +1080,16 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 16px 20px;
+      padding: 16px 22px;
       border-bottom: 1px solid var(--border);
-      background: #fcfdff;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafd 100%);
     }
     .modal-header h2 {
       margin: 0;
       font-family: var(--font-display);
-      font-size: 1.08rem;
+      font-size: 1.12rem;
       font-weight: 800;
+      letter-spacing: -0.015em;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1097,13 +1098,13 @@
     .modal-body {
       flex: 1 1 auto;
       min-height: 0;
-      padding: 18px 20px;
+      padding: 18px 22px;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
     .modal-body > * {
       flex-shrink: 0;
@@ -1115,9 +1116,9 @@
       justify-content: flex-end;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+      padding: 13px 22px calc(13px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
-      background: #fcfdff;
+      background: #f8fafd;
     }
 
     /* Detail View */
@@ -1126,10 +1127,9 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      padding: 10px 12px;
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      padding: 0;
+      background: transparent;
+      border: none;
       font-size: 0.78rem;
       color: var(--text-secondary);
     }
@@ -1137,40 +1137,50 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 4px 9px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: #fff;
+      background: var(--surface-soft);
       border: 1px solid var(--border);
       font-weight: 600;
-      color: var(--text);
+      color: var(--text-secondary);
       white-space: nowrap;
     }
-    .meta-chip.status-clean { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
-    .meta-chip.status-needs_attention { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
-    .meta-chip.status-critical { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+    .meta-chip.status-clean { background: var(--green-soft); border-color: var(--green-border); color: var(--green); font-weight: 700; }
+    .meta-chip.status-needs_attention { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); font-weight: 700; }
+    .meta-chip.status-critical { background: var(--red-soft); border-color: var(--red-border); color: var(--red); font-weight: 700; }
 
     .annotate-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
       font-size: 0.76rem;
       color: var(--text-muted);
+    }
+    .toolbar-hint {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-left: 4px;
+    }
+    @media (max-width: 640px) {
+      .toolbar-hint { display: none; }
     }
     .annotate-stage-wrap {
       position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
-      background: linear-gradient(145deg, #edf2fb 0%, #e4ecf8 100%);
-      border: 1px solid var(--border);
+      background: #0b1120;
+      border: 1px solid rgba(15, 23, 42, 0.16);
       border-radius: 16px;
       padding: 0;
       overflow: hidden;
       touch-action: none;
       user-select: none;
       cursor: zoom-in;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 24px -12px rgba(15, 23, 42, 0.25);
     }
     .annotate-stage-wrap.is-zoomed {
       cursor: grab;
@@ -1336,9 +1346,30 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
       border-top: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(7, 11, 20, 0.72);
+    }
+    .lightbox-footer .zoom-controls {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+    .lightbox-footer .zoom-btn {
+      color: #f8fafc;
+    }
+    .lightbox-footer .zoom-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+    }
+    .lightbox-footer .zoom-level {
+      color: #f1f5f9;
+      font-variant-numeric: tabular-nums;
+    }
+    .lightbox-footer .zoom-level:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
     }
     .anno-layer {
       position: absolute;
@@ -1531,42 +1562,67 @@
       gap: 10px;
     }
     .eq-box {
-      background: var(--surface-soft);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafd 100%);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 12px 14px;
       text-align: center;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     .eq-box .lbl {
-      font-size: 0.72rem;
+      font-size: 0.69rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
       color: var(--text-muted);
     }
     .eq-box .val {
       margin-top: 4px;
       font-family: var(--font-display);
-      font-size: 1.45rem;
+      font-size: 1.5rem;
       font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .eq-box.deduct {
+      background: linear-gradient(180deg, #fffafb 0%, #fff1f2 100%);
+      border-color: #fecdd3;
     }
     .eq-box.deduct .val { color: var(--red); }
+    .eq-box.final.clean {
+      background: linear-gradient(180deg, #f6fef9 0%, #ecfdf5 100%);
+      border-color: #a7f3d0;
+    }
+    .eq-box.final.needs_attention {
+      background: linear-gradient(180deg, #fffdf5 0%, #fffbeb 100%);
+      border-color: #fde68a;
+    }
+    .eq-box.final.critical {
+      background: linear-gradient(180deg, #fffafb 0%, #fff1f2 100%);
+      border-color: #fecdd3;
+    }
     .eq-box.final.clean .val { color: var(--green); }
     .eq-box.final.needs_attention .val { color: var(--amber); }
     .eq-box.final.critical .val { color: var(--red); }
 
     .score-progress {
       flex-shrink: 0;
-      height: 10px;
+      height: 8px;
       border-radius: 999px;
-      background: var(--red-soft);
-      border: 1px solid var(--red-border);
+      background: #e2e8f0;
+      border: none;
       overflow: hidden;
     }
     .score-progress > div {
       height: 100%;
       border-radius: 999px;
       transition: width 0.3s ease;
+    }
+    .detail-summary-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
     }
 
     .deduction-list {
@@ -3012,7 +3068,7 @@
       }
     }
 
-    /* Reusable Zoom & Pan Controller (Wheel, Drag, Double-tap, Pinch) */
+    /* Reusable Zoom & Pan Controller (Focal-point Wheel, Drag, Double-tap/click, Pinch) */
     function attachZoomPan(container, canvas, labelBtn, opts = {}) {
       const minScale = 1;
       const maxScale = opts.maxScale || 4;
@@ -3020,13 +3076,25 @@
       let tx = 0;
       let ty = 0;
       let dragging = false;
+      let didDrag = false;
+      let activePointerId = null;
       let startX = 0;
       let startY = 0;
       let startTx = 0;
       let startTy = 0;
       let pinchStartDist = 0;
       let pinchStartScale = 1;
+      let pinchStartTx = 0;
+      let pinchStartTy = 0;
+      let pinchMidX = 0;
+      let pinchMidY = 0;
       let lastTap = 0;
+
+      function getContentSize() {
+        const w = canvas.offsetWidth || container.clientWidth || 1;
+        const h = canvas.offsetHeight || container.clientHeight || 1;
+        return { w, h };
+      }
 
       function clampTranslate() {
         if (scale <= 1.01) {
@@ -3034,9 +3102,13 @@
           ty = 0;
           return;
         }
-        const rect = container.getBoundingClientRect();
-        const maxX = Math.max(0, (rect.width * (scale - 1)) / 2 + 40);
-        const maxY = Math.max(0, (rect.height * (scale - 1)) / 2 + 40);
+        const cw = container.clientWidth || 1;
+        const ch = container.clientHeight || 1;
+        const { w, h } = getContentSize();
+        const scaledW = w * scale;
+        const scaledH = h * scale;
+        const maxX = Math.max(0, (scaledW - cw) / 2);
+        const maxY = Math.max(0, (scaledH - ch) / 2);
         tx = Math.max(-maxX, Math.min(maxX, tx));
         ty = Math.max(-maxY, Math.min(maxY, ty));
       }
@@ -3049,68 +3121,115 @@
         if (labelBtn) labelBtn.textContent = `${Math.round(scale * 100)}%`;
       }
 
-      function zoomTo(nextScale, skipTrans = false) {
-        scale = Math.max(minScale, Math.min(maxScale, nextScale));
-        if (scale <= 1.01) {
+      function zoomAt(nextScale, clientX = null, clientY = null, skipTrans = false) {
+        const prevScale = scale;
+        let clamped = Math.max(minScale, Math.min(maxScale, nextScale));
+        if (clamped <= 1.02) {
           scale = 1;
           tx = 0;
           ty = 0;
+          apply(skipTrans);
+          return;
         }
+        if (clientX !== null && clientY !== null && prevScale > 0) {
+          const rect = container.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const fx = clientX - cx;
+          const fy = clientY - cy;
+          const ratio = clamped / prevScale;
+          tx = fx - (fx - tx) * ratio;
+          ty = fy - (fy - ty) * ratio;
+        }
+        scale = clamped;
         apply(skipTrans);
       }
 
+      function zoomTo(nextScale, skipTrans = false) {
+        zoomAt(nextScale, null, null, skipTrans);
+      }
+
       container.addEventListener("wheel", (e) => {
-        if (!e.ctrlKey && scale <= 1 && Math.abs(e.deltaY) < 40 && !opts.alwaysWheelZoom) return;
+        if (!opts.alwaysWheelZoom && !e.ctrlKey && !e.metaKey && scale <= 1.01) return;
         e.preventDefault();
-        const delta = e.deltaY < 0 ? 0.35 : -0.35;
-        zoomTo(scale + delta, true);
+        const normDelta = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaY;
+        const factor = Math.exp(-Math.max(-160, Math.min(160, normDelta)) * 0.0028);
+        zoomAt(scale * factor, e.clientX, e.clientY, true);
       }, { passive: false });
 
       container.addEventListener("dblclick", (e) => {
+        if (e.target.closest(".zoom-controls") || e.target.closest(".anno-box")) return;
         e.preventDefault();
-        if (scale > 1.1) zoomTo(1);
-        else zoomTo(2.2);
+        e.stopPropagation();
+        if (scale > 1.08) zoomTo(1, false);
+        else zoomAt(2.2, e.clientX, e.clientY, false);
       });
 
       container.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
         if (e.target.closest(".anno-box") || e.target.closest(".zoom-controls")) return;
         if (scale <= 1.01) return;
         dragging = true;
+        didDrag = false;
+        activePointerId = e.pointerId;
         startX = e.clientX;
         startY = e.clientY;
         startTx = tx;
         startTy = ty;
         container.classList.add("is-dragging");
-        container.setPointerCapture?.(e.pointerId);
+        try { container.setPointerCapture(e.pointerId); } catch (_) {}
       });
 
       container.addEventListener("pointermove", (e) => {
-        if (!dragging) return;
-        tx = startTx + (e.clientX - startX);
-        ty = startTy + (e.clientY - startY);
+        if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx) + Math.abs(dy) > 4) didDrag = true;
+        tx = startTx + dx;
+        ty = startTy + dy;
         apply(true);
       });
 
-      const endDrag = () => {
+      const endDrag = (e) => {
         if (!dragging) return;
+        if (activePointerId !== null) {
+          try { container.releasePointerCapture(activePointerId); } catch (_) {}
+        }
         dragging = false;
+        activePointerId = null;
         container.classList.remove("is-dragging");
       };
       container.addEventListener("pointerup", endDrag);
       container.addEventListener("pointercancel", endDrag);
       container.addEventListener("pointerleave", endDrag);
 
+      // Suppress stray click after panning
+      container.addEventListener("click", (e) => {
+        if (didDrag) {
+          e.stopPropagation();
+          e.preventDefault();
+          didDrag = false;
+        }
+      }, true);
+
       // Mobile pinch-to-zoom & double-tap
       container.addEventListener("touchstart", (e) => {
         if (e.touches.length === 2) {
+          dragging = false;
           const dx = e.touches[0].clientX - e.touches[1].clientX;
           const dy = e.touches[0].clientY - e.touches[1].clientY;
-          pinchStartDist = Math.hypot(dx, dy);
+          pinchStartDist = Math.hypot(dx, dy) || 1;
           pinchStartScale = scale;
+          pinchStartTx = tx;
+          pinchStartTy = ty;
+          pinchMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          pinchMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
         } else if (e.touches.length === 1) {
           const now = Date.now();
-          if (now - lastTap < 280 && !e.target.closest(".anno-box")) {
-            zoomTo(scale > 1.1 ? 1 : 2.2);
+          if (now - lastTap < 280 && !e.target.closest(".anno-box") && !e.target.closest(".zoom-controls")) {
+            const t = e.touches[0];
+            if (scale > 1.08) zoomTo(1, false);
+            else zoomAt(2.2, t.clientX, t.clientY, false);
           }
           lastTap = now;
         }
@@ -3122,18 +3241,32 @@
           const dx = e.touches[0].clientX - e.touches[1].clientX;
           const dy = e.touches[0].clientY - e.touches[1].clientY;
           const dist = Math.hypot(dx, dy);
-          zoomTo(pinchStartScale * (dist / pinchStartDist), true);
+          const next = Math.max(minScale, Math.min(maxScale, pinchStartScale * (dist / pinchStartDist)));
+          if (next <= 1.02) {
+            scale = 1;
+            tx = 0;
+            ty = 0;
+          } else {
+            const rect = container.getBoundingClientRect();
+            const fx = pinchMidX - (rect.left + rect.width / 2);
+            const fy = pinchMidY - (rect.top + rect.height / 2);
+            const ratio = next / pinchStartScale;
+            tx = fx - (fx - pinchStartTx) * ratio;
+            ty = fy - (fy - pinchStartTy) * ratio;
+            scale = next;
+          }
+          apply(true);
         }
       }, { passive: false });
 
-      container.addEventListener("touchend", () => {
-        pinchStartDist = 0;
-      }, { passive: true });
+      const endPinch = () => { pinchStartDist = 0; };
+      container.addEventListener("touchend", endPinch, { passive: true });
+      container.addEventListener("touchcancel", endPinch, { passive: true });
 
       return {
-        zoomIn: () => zoomTo(scale + 0.5),
-        zoomOut: () => zoomTo(scale - 0.5),
-        reset: () => zoomTo(1),
+        zoomIn: () => zoomTo(scale * 1.35, false),
+        zoomOut: () => zoomTo(scale / 1.35, false),
+        reset: () => zoomTo(1, false),
       };
     }
 
@@ -3211,7 +3344,6 @@
       const totalDeducted10 = Number(Math.max(0, 10 - score10).toFixed(2));
       const barColor = f.status === "clean" ? "#059669" : f.status === "needs_attention" ? "#d97706" : "#e11d48";
       const capturedText = formatTime(f.captured_at || f.received_at) || "Unknown time";
-      const modelText = f.model_name || f.ai_mode || "AI";
       const exactDeductions = deductions
         .map((d, idx) => ({ d, idx }))
         .filter(({ d }) => d.region && !d.region.estimated);
@@ -3264,17 +3396,19 @@
             ${esc(f.camera_id)}
           </span>
           <span class="meta-chip">${esc(f.company_id)}</span>
-          <span class="meta-chip" style="color:var(--text-muted);">Model: ${esc(modelText)}</span>
         </div>
 
         <div class="annotate-toolbar">
-          <div class="zoom-controls">
-            <button type="button" class="zoom-btn" id="detailZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
-            <button type="button" class="zoom-level" id="detailZoomReset" title="Reset zoom">100%</button>
-            <button type="button" class="zoom-btn" id="detailZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
-            <button type="button" class="zoom-btn" onclick="openLightbox(${f.id})" title="Fullscreen zoom" aria-label="Fullscreen zoom">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="zoom-controls">
+              <button type="button" class="zoom-btn" id="detailZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+              <button type="button" class="zoom-level" id="detailZoomReset" title="Reset zoom">100%</button>
+              <button type="button" class="zoom-btn" id="detailZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+              <button type="button" class="zoom-btn" onclick="openLightbox(${f.id})" title="Fullscreen zoom" aria-label="Fullscreen zoom">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+            </div>
+            <span class="toolbar-hint">Double-click or pinch to zoom · Drag to pan</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             ${hasExactBoxes ? `<button type="button" class="btn btn-sm btn-soft" onclick="toggleAnnotations(this)">Hide Annotations</button>` : ""}
@@ -3289,7 +3423,6 @@
               ${hasExactBoxes ? `<div class="anno-layer" id="annoLayer">${annotationsHtml}</div>` : ""}
             </div>
           </div>
-          <span class="zoom-hint">Double-tap / pinch to zoom</span>
         </div>
 
         <div class="score-equation">
@@ -3309,9 +3442,9 @@
         <div class="score-progress">
           <div style="width:${Math.min(100, Math.max(0, score10 * 10))}%;background:${barColor};"></div>
         </div>
-        <div>
-          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:4px;">AI Summary</div>
-          <p style="margin:0;color:var(--text);font-size:0.92rem;line-height:1.5;">${esc(f.summary)}</p>
+        <div class="detail-summary-card">
+          <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:5px;">AI Summary</div>
+          <p style="margin:0;color:var(--text);font-size:0.9rem;line-height:1.55;">${esc(f.summary)}</p>
         </div>
         <div>
           <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:8px;">
@@ -3365,6 +3498,7 @@
         <button class="btn btn-danger" onclick="deleteSingle(${f.id}, true)">Delete</button>
       `;
       openModal("detailModal");
+      $("detailBody").scrollTop = 0;
 
       // Attach inline zoom/pan controller for this frame
       const zCtrl = attachZoomPan(
