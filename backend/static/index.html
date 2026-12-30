@@ -1941,6 +1941,172 @@
       .eq-box .val { font-size: 1.2rem; }
       .btn-label-sm { display: none; }
     }
+    /* Camera Setup Modal Enhancements */
+    .cam-feedback {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      line-height: 1.4;
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+    .cam-feedback.show { display: flex; }
+    .cam-feedback.success {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    .cam-feedback.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+    .cam-feedback-close {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: inherit;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0.7;
+      padding: 0 2px;
+    }
+    .cam-feedback-close:hover { opacity: 1; }
+
+    .cam-list-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cam-list-card:hover {
+      border-color: var(--primary, #2563eb);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .cam-list-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+      word-break: break-all;
+    }
+    .cam-empty {
+      text-align: center;
+      padding: 22px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+    .cam-form-shell {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface-soft);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cam-form-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cam-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .cam-section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+    .cam-seg-tabs {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .cam-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .cam-seg-btn.active {
+      background: var(--surface);
+      color: var(--text-primary, #0f172a);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .cam-seg-btn:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+    .cam-preview-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+    .cam-toggle-row {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding-top: 2px;
+    }
+    .cam-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-primary, #0f172a);
+    }
+    .cam-helper {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
   </style>
 </head>
 <body>
@@ -2326,103 +2492,146 @@
         <h2 id="camerasTitle">NVR / DVR Cameras &amp; Stream Setup</h2>
         <button class="btn btn-icon" data-close="camerasModal" aria-label="Close">✕</button>
       </div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:18px;">
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
+        <!-- Prominent Save / Error Feedback Banner -->
+        <div id="camFeedbackBanner" class="cam-feedback" role="status" aria-live="polite">
+          <span id="camFeedbackIcon" aria-hidden="true"></span>
+          <span id="camFeedbackText"></span>
+          <button type="button" class="cam-feedback-close" id="camFeedbackClose" aria-label="Dismiss message">×</button>
+        </div>
+
         <!-- Saved Cameras List -->
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <strong style="font-size:0.92rem;">Configured Cameras</strong>
-            <button type="button" class="btn btn-sm btn-soft" id="resetCamFormBtn">+ New Camera</button>
+        <div id="camerasListSection">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;">
+            <div>
+              <strong style="font-size:0.94rem;">Configured Cameras</strong>
+              <span id="camListSubcount" style="font-size:0.78rem;color:var(--text-muted);margin-left:6px;"></span>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="resetCamFormBtn">+ New Camera</button>
           </div>
-          <div id="camerasListBox" style="display:flex;flex-direction:column;gap:8px;max-height:210px;overflow-y:auto;">
+          <div id="camerasListBox" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;">
             <div style="color:var(--text-muted);font-size:0.86rem;">Loading cameras...</div>
           </div>
         </div>
 
-        <!-- Add / Edit Camera Form -->
-        <form id="cameraForm" style="border-top:1px solid var(--border);padding-top:16px;">
+        <!-- Add / Edit Camera Form (Hidden until + New Camera or Edit is clicked) -->
+        <form id="cameraForm" class="cam-form-shell" style="display:none;" autocomplete="off">
           <input type="hidden" id="camEditDbId" />
-          <div style="font-weight:700;font-size:0.95rem;margin-bottom:12px;" id="camFormHeading">Add NVR / DVR Camera</div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="camCompanyId">Company / Station ID *</label>
-              <input id="camCompanyId" type="text" placeholder="e.g. VNIT or pugarch-hq" required />
+          <div class="cam-form-header">
+            <div>
+              <div style="font-weight:700;font-size:0.96rem;" id="camFormHeading">Add NVR / DVR Camera</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;" id="camFormSubheading">Configure camera identity, stream source, and capture interval.</div>
             </div>
-            <div class="field">
-              <label for="camCameraId">Camera ID *</label>
-              <input id="camCameraId" type="text" placeholder="e.g. cam-platform-01" required />
-            </div>
-            <div class="field full">
-              <label for="camName">Camera Name / Location</label>
-              <input id="camName" type="text" placeholder="e.g. Platform 1 Main Lobby" />
-            </div>
+            <button type="button" class="btn btn-sm" id="cancelCamFormBtn">Cancel</button>
+          </div>
 
-            <!-- Brand & URL Template Dropdowns -->
-            <div class="field">
-              <label for="camBrand">NVR / DVR Brand *</label>
-              <select id="camBrand">
-                <option value="hikvision">Hikvision / Prama / CP Plus (Hik-OEM)</option>
-                <option value="dahua">Dahua / CP Plus (Dahua-OEM)</option>
-                <option value="uniview">Uniview (UNV)</option>
-                <option value="cpplus">CP Plus (Orange / ISAPI)</option>
-                <option value="other">Other (Custom)</option>
-              </select>
-            </div>
-            <div class="field" id="camCustomBrandWrap" style="display:none;">
-              <label for="camCustomBrand">Custom Brand Name</label>
-              <input id="camCustomBrand" type="text" placeholder="e.g. Axis, Bosch, Honeywell" />
-            </div>
-            <div class="field" id="camUrlTemplateWrap">
-              <label for="camUrlTemplate">Stream URL Type *</label>
-              <select id="camUrlTemplate"></select>
-            </div>
-
-            <!-- Structured Connection Fields -->
-            <div class="field builder-field">
-              <label for="camUsername">NVR / DVR Username *</label>
-              <input id="camUsername" type="text" placeholder="e.g. admin" />
-            </div>
-            <div class="field builder-field">
-              <label for="camPassword">NVR / DVR Password *</label>
-              <input id="camPassword" type="password" placeholder="Camera password" />
-            </div>
-            <div class="field builder-field">
-              <label for="camHostIp">NVR / DVR IP Address *</label>
-              <input id="camHostIp" type="text" placeholder="e.g. 10.15.9.118" />
-            </div>
-            <div class="field builder-field">
-              <label for="camPort">Port</label>
-              <input id="camPort" type="number" min="1" max="65535" value="554" />
-            </div>
-            <div class="field builder-field">
-              <label for="camChannel">Channel Code *</label>
-              <input id="camChannel" type="text" placeholder="e.g. 101, 102, 201 or 1" />
-            </div>
-            <div class="field">
-              <label for="camInterval">Screenshot Interval (seconds, min 5)</label>
-              <input id="camInterval" type="number" min="5" max="86400" value="60" required />
-            </div>
-
-            <div class="field full" id="camCustomUrlWrap" style="display:none;">
-              <label for="camCustomUrl">Full Stream URL *</label>
-              <input id="camCustomUrl" type="text" placeholder="rtsp://user:pass@10.15.9.118:554/Streaming/Channels/101" />
-            </div>
-
-            <div class="field full">
-              <label>Generated Stream URL Preview</label>
-              <div id="camUrlPreview" style="background:var(--surface-soft);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;font-family:ui-monospace,monospace;font-size:0.8rem;color:var(--text-secondary);word-break:break-all;">—</div>
-            </div>
-
-            <div class="field full" style="flex-direction:row;gap:18px;align-items:center;flex-wrap:wrap;">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;">
-                <input id="camIsActive" type="checkbox" checked style="width:auto;" /> Stream Active
-              </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;">
-                <input id="camCaptureEnabled" type="checkbox" checked style="width:auto;" /> Auto-Capture to Cloudinary
-              </label>
+          <!-- Section 1: Camera Identity -->
+          <div class="cam-section">
+            <div class="cam-section-title">1. Camera Identity</div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="camCompanyId">Company / Station ID *</label>
+                <input id="camCompanyId" type="text" placeholder="e.g. pugarch-hq" autocomplete="off" required />
+              </div>
+              <div class="field">
+                <label for="camCameraId">Camera ID *</label>
+                <input id="camCameraId" type="text" placeholder="e.g. cam-hall" autocomplete="off" required />
+              </div>
+              <div class="field full">
+                <label for="camName">Camera Name / Location</label>
+                <input id="camName" type="text" placeholder="e.g. Main Lobby Entrance" autocomplete="off" />
+              </div>
             </div>
           </div>
-          <div class="modal-footer" style="padding:14px 0 0;border:none;">
-            <button type="button" class="btn" data-close="camerasModal">Close</button>
+
+          <!-- Section 2: Stream Source (Builder OR Direct URL) -->
+          <div class="cam-section">
+            <div class="cam-section-title">
+              <span>2. Stream Source</span>
+              <div class="cam-seg-tabs" role="tablist" aria-label="Stream URL input mode">
+                <button type="button" class="cam-seg-btn active" id="modeBuilderBtn" role="tab" aria-selected="true">URL Builder</button>
+                <button type="button" class="cam-seg-btn" id="modeDirectBtn" role="tab" aria-selected="false">Direct Stream URL</button>
+              </div>
+            </div>
+
+            <!-- Builder Mode Fields -->
+            <div id="camBuilderSection" class="form-grid">
+              <div class="field">
+                <label for="camBrand">NVR / DVR Brand *</label>
+                <select id="camBrand">
+                  <option value="hikvision">Hikvision / Prama / CP Plus (Hik-OEM)</option>
+                  <option value="dahua">Dahua / CP Plus (Dahua-OEM)</option>
+                  <option value="uniview">Uniview (UNV)</option>
+                  <option value="cpplus">CP Plus (Orange / ISAPI)</option>
+                  <option value="other">Other (Custom)</option>
+                </select>
+              </div>
+              <div class="field" id="camCustomBrandWrap" style="display:none;">
+                <label for="camCustomBrand">Custom Brand Name</label>
+                <input id="camCustomBrand" type="text" placeholder="e.g. Axis, Bosch, Honeywell" autocomplete="off" />
+              </div>
+              <div class="field" id="camUrlTemplateWrap">
+                <label for="camUrlTemplate">Stream URL Type *</label>
+                <select id="camUrlTemplate"></select>
+              </div>
+              <div class="field builder-field">
+                <label for="camUsername">NVR / DVR Username *</label>
+                <input id="camUsername" type="text" placeholder="e.g. admin" autocomplete="new-password" />
+              </div>
+              <div class="field builder-field">
+                <label for="camPassword">NVR / DVR Password *</label>
+                <input id="camPassword" type="password" placeholder="Camera password" autocomplete="new-password" />
+              </div>
+              <div class="field builder-field">
+                <label for="camHostIp">NVR / DVR IP Address *</label>
+                <input id="camHostIp" type="text" placeholder="e.g. 10.15.10.66" autocomplete="off" />
+              </div>
+              <div class="field builder-field">
+                <label for="camPort">Port</label>
+                <input id="camPort" type="number" min="1" max="65535" value="554" />
+              </div>
+              <div class="field builder-field">
+                <label for="camChannel">Channel Code *</label>
+                <input id="camChannel" type="text" placeholder="e.g. 101, 201 or 1" autocomplete="off" />
+              </div>
+            </div>
+
+            <!-- Direct Stream URL Mode -->
+            <div id="camCustomUrlWrap" style="display:none;">
+              <div class="field full">
+                <label for="camCustomUrl">Full Stream URL *</label>
+                <input id="camCustomUrl" type="text" placeholder="http://admin:password@10.15.10.66:80/ISAPI/Streaming/channels/101/picture" autocomplete="off" />
+                <div class="cam-helper">Paste any full HTTP/ISAPI snapshot URL (recommended) or RTSP URL directly. Passwords are automatically masked in previews.</div>
+              </div>
+            </div>
+
+            <div class="field full" style="margin-top:2px;">
+              <label>Stream URL Preview</label>
+              <div id="camUrlPreview" class="cam-preview-box">—</div>
+            </div>
+          </div>
+
+          <!-- Section 3: Schedule & Status -->
+          <div class="cam-section">
+            <div class="cam-section-title">3. Capture Schedule &amp; Status</div>
+            <div class="form-grid" style="align-items:end;">
+              <div class="field">
+                <label for="camInterval">Screenshot Interval (seconds, min 5)</label>
+                <input id="camInterval" type="number" min="5" max="86400" value="60" required />
+              </div>
+              <div class="cam-toggle-row" style="padding-bottom:8px;">
+                <label class="cam-toggle-label">
+                  <input id="camIsActive" type="checkbox" checked style="width:auto;" /> Stream Active
+                </label>
+                <label class="cam-toggle-label">
+                  <input id="camCaptureEnabled" type="checkbox" checked style="width:auto;" /> Auto-Capture to Cloudinary
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="padding:4px 0 0;border:none;justify-content:flex-end;gap:8px;">
+            <button type="button" class="btn" id="cancelCamFormBtnBottom">Cancel</button>
             <button type="submit" class="btn btn-primary" id="saveCameraBtn">Save Camera</button>
           </div>
         </form>
@@ -3904,6 +4113,35 @@
     };
 
     let camerasCache = [];
+    let camStreamMode = "builder"; // "builder" | "direct"
+
+    function showCamFeedback(message, type = "success") {
+      const banner = $("camFeedbackBanner");
+      const icon = $("camFeedbackIcon");
+      const text = $("camFeedbackText");
+      if (!banner || !text) return;
+      banner.className = `cam-feedback show ${type}`;
+      icon.textContent = type === "success" ? "✓" : "!";
+      text.textContent = message;
+      banner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function hideCamFeedback() {
+      const banner = $("camFeedbackBanner");
+      if (banner) banner.className = "cam-feedback";
+    }
+
+    function setStreamMode(mode) {
+      camStreamMode = mode === "direct" ? "direct" : "builder";
+      const isDirect = camStreamMode === "direct";
+      $("modeBuilderBtn").classList.toggle("active", !isDirect);
+      $("modeBuilderBtn").setAttribute("aria-selected", String(!isDirect));
+      $("modeDirectBtn").classList.toggle("active", isDirect);
+      $("modeDirectBtn").setAttribute("aria-selected", String(isDirect));
+      $("camBuilderSection").style.display = isDirect ? "none" : "";
+      $("camCustomUrlWrap").style.display = isDirect ? "" : "none";
+      updateUrlPreview();
+    }
 
     function getSelectedTemplate() {
       const brand = $("camBrand").value;
@@ -3922,25 +4160,33 @@
 
     function onTemplateChange() {
       const tpl = getSelectedTemplate();
-      const isRaw = !!tpl.isRaw;
-      document.querySelectorAll(".builder-field").forEach((el) => {
-        el.style.display = isRaw ? "none" : "";
-      });
-      $("camCustomUrlWrap").style.display = isRaw ? "" : "none";
-      if (!isRaw) {
-        $("camPort").value = tpl.port;
-        if (!$("camChannel").value.trim()) $("camChannel").value = tpl.ch;
+      if (tpl.isRaw) {
+        setStreamMode("direct");
+        return;
       }
+      $("camPort").value = tpl.port;
+      if (!$("camChannel").value.trim()) $("camChannel").value = tpl.ch;
       updateUrlPreview();
     }
 
     function buildStreamUrl(maskPassword = false) {
-      const tpl = getSelectedTemplate();
-      if (tpl.isRaw) {
-        return $("camCustomUrl").value.trim();
+      const editId = $("camEditDbId").value;
+      if (camStreamMode === "direct") {
+        const direct = $("camCustomUrl").value.trim();
+        // When editing, don't overwrite the saved URL with the masked placeholder (***:***)
+        if (editId && !maskPassword && direct.includes("***:***")) {
+          return "";
+        }
+        return direct;
       }
+      const tpl = getSelectedTemplate();
+      if (tpl.isRaw) return "";
       const u = $("camUsername").value.trim();
       const p = $("camPassword").value;
+      // When editing in builder mode, don't overwrite saved credentials if user didn't re-enter password
+      if (editId && !maskPassword && !u && !p) {
+        return "";
+      }
       const ip = $("camHostIp").value.trim();
       const port = $("camPort").value.trim() || String(tpl.port);
       const ch = $("camChannel").value.trim() || tpl.ch;
@@ -3951,29 +4197,113 @@
     }
 
     function updateUrlPreview() {
-      const preview = buildStreamUrl(true);
+      const directUrl = camStreamMode === "direct" ? $("camCustomUrl").value.trim() : "";
+      const preview = directUrl
+        ? directUrl.replace(/(https?|rtsp):\/\/([^:/?#]+):([^@/?#]+)@/i, "$1://$2:***@")
+        : buildStreamUrl(true);
       const editId = $("camEditDbId").value;
-      $("camUrlPreview").textContent = preview || (editId ? "(Leave blank to keep existing stream URL)" : "Enter IP & channel to preview stream URL");
+      if (preview) {
+        $("camUrlPreview").textContent = preview;
+      } else if (editId) {
+        const cam = camerasCache.find((c) => String(c.id) === String(editId));
+        $("camUrlPreview").textContent = cam
+          ? `Current: ${cam.stream_url_masked} (leave blank to keep unchanged)`
+          : "(Leave blank to keep existing stream URL)";
+      } else {
+        $("camUrlPreview").textContent = camStreamMode === "direct"
+          ? "Paste your full HTTP snapshot or RTSP URL above"
+          : "Enter IP & channel to preview stream URL";
+      }
     }
 
-    function resetCameraForm() {
+    function closeCameraForm() {
+      $("cameraForm").style.display = "none";
+      $("camerasListSection").style.display = "";
+      $("camEditDbId").value = "";
+    }
+
+    function openNewCameraForm() {
+      hideCamFeedback();
       $("camEditDbId").value = "";
       $("camFormHeading").textContent = "Add NVR / DVR Camera";
+      $("camFormSubheading").textContent = "Configure camera identity, stream source, and capture interval.";
       $("saveCameraBtn").textContent = "Save Camera";
       $("cameraForm").reset();
       if (state.companyFilter) $("camCompanyId").value = state.companyFilter;
+      $("camUsername").placeholder = "e.g. admin";
+      $("camPassword").placeholder = "Camera password";
       $("camBrand").value = "hikvision";
       $("camInterval").value = "60";
       $("camIsActive").checked = true;
       $("camCaptureEnabled").checked = true;
       populateUrlTemplates();
+      setStreamMode("builder");
+      $("camerasListSection").style.display = "none";
+      $("cameraForm").style.display = "flex";
+    }
+
+    function parseMaskedStreamUrl(maskedUrl) {
+      const result = {
+        brand: "hikvision",
+        templateId: "hik_main",
+        ip: "",
+        port: "",
+        channel: "",
+        isDirect: false,
+      };
+      if (!maskedUrl) return result;
+      try {
+        // Parse host, port, path, and query using regex (safe for rtsp:// and ***)
+        const m = maskedUrl.match(/^(https?|rtsp):\/\/(?:[^@/?#]+@)?([^:/?#]+)(?::(\d+))?(\/[^?#]*)?(\?.*)?$/i);
+        if (!m) {
+          result.isDirect = true;
+          return result;
+        }
+        const proto = m[1].toLowerCase();
+        result.ip = m[2] || "";
+        result.port = m[3] || (proto === "https" ? "443" : proto === "http" ? "80" : "554");
+        const path = m[4] || "";
+        const query = m[5] || "";
+
+        let chMatch;
+        if ((chMatch = path.match(/\/ISAPI\/Streaming\/channels\/([^/?#]+)\/picture/i))) {
+          result.brand = "hikvision";
+          result.templateId = "hik_snap";
+          result.channel = chMatch[1];
+        } else if ((chMatch = path.match(/\/Streaming\/Channels\/([^/?#]+)/i))) {
+          result.brand = "hikvision";
+          result.channel = chMatch[1];
+          result.templateId = /2$/.test(chMatch[1]) ? "hik_sub" : "hik_main";
+        } else if ((chMatch = (path + query).match(/\/cam\/realmonitor\?.*channel=([^&]+)(?:.*subtype=(\d))?/i))) {
+          result.brand = "dahua";
+          result.channel = chMatch[1];
+          result.templateId = chMatch[2] === "1" ? "dahua_sub" : "dahua_main";
+        } else if ((chMatch = (path + query).match(/\/cgi-bin\/snapshot\.cgi\?.*channel=([^&]+)/i))) {
+          result.brand = "dahua";
+          result.templateId = "dahua_snap";
+          result.channel = chMatch[1];
+        } else if ((chMatch = path.match(/\/unicast\/c([^/]+)\/(s0|s1)\/live/i))) {
+          result.brand = "uniview";
+          result.channel = chMatch[1];
+          result.templateId = chMatch[2].toLowerCase() === "s1" ? "unv_sub" : "unv_main";
+        } else {
+          result.brand = "other";
+          result.templateId = "custom_raw";
+          result.isDirect = true;
+        }
+      } catch (_) {
+        result.isDirect = true;
+      }
+      return result;
     }
 
     function editCameraItem(camId) {
       const cam = camerasCache.find((c) => c.id === camId);
       if (!cam) return;
+      hideCamFeedback();
       $("camEditDbId").value = cam.id;
       $("camFormHeading").textContent = `Edit Camera: ${cam.camera_id}`;
+      $("camFormSubheading").textContent = "Update any field below. Leave password blank to keep saved credentials.";
       $("saveCameraBtn").textContent = "Update Camera";
       $("camCompanyId").value = cam.company_id;
       $("camCameraId").value = cam.camera_id;
@@ -3981,12 +4311,28 @@
       $("camInterval").value = cam.capture_interval_seconds || 60;
       $("camIsActive").checked = !!cam.is_active;
       $("camCaptureEnabled").checked = !!cam.capture_enabled;
+
+      const parsed = parseMaskedStreamUrl(cam.stream_url_masked || "");
+      $("camBrand").value = parsed.brand;
+      populateUrlTemplates();
+      if (parsed.templateId) {
+        $("camUrlTemplate").value = parsed.templateId;
+      }
+      $("camHostIp").value = parsed.ip || "";
+      $("camPort").value = parsed.port || "";
+      $("camChannel").value = parsed.channel || "";
       $("camUsername").value = "";
       $("camPassword").value = "";
-      $("camHostIp").value = "";
-      $("camChannel").value = "";
-      $("camCustomUrl").value = "";
-      $("camUrlPreview").textContent = `Current: ${cam.stream_url_masked} (fill fields above to change)`;
+      $("camUsername").placeholder = "Saved (leave blank to keep)";
+      $("camPassword").placeholder = "Saved (leave blank to keep)";
+      $("camCustomUrl").value = cam.stream_url_masked || "";
+
+      setStreamMode(parsed.isDirect ? "direct" : "builder");
+      updateUrlPreview();
+      $("camerasListSection").style.display = "none";
+      $("cameraForm").style.display = "flex";
+      const modalBody = document.querySelector("#camerasModal .modal-body");
+      if (modalBody) modalBody.scrollTop = 0;
     }
 
     async function loadCameras() {
@@ -3997,6 +4343,8 @@
         camerasCache = data.cameras || [];
         const badge = $("camCountBadge");
         if (badge) badge.textContent = camerasCache.length ? ` (${camerasCache.length})` : "";
+        const subcount = $("camListSubcount");
+        if (subcount) subcount.textContent = camerasCache.length ? `${camerasCache.length} total` : "";
         renderCamerasList();
       } catch (err) {
         console.error("Failed to load cameras:", err);
@@ -4010,7 +4358,7 @@
     function renderCamerasList() {
       const box = $("camerasListBox");
       if (!camerasCache.length) {
-        box.innerHTML = '<div style="color:var(--text-muted);font-size:0.86rem;padding:10px;border:1px dashed var(--border);border-radius:10px;">No cameras configured yet. Use the form below to add your NVR / DVR stream.</div>';
+        box.innerHTML = '<div class="cam-empty">No cameras configured yet. Click <strong>+ New Camera</strong> above to add your NVR / DVR stream or snapshot URL.</div>';
         return;
       }
       box.innerHTML = camerasCache.map((cam) => {
@@ -4018,14 +4366,14 @@
         const status = t.status || "paused";
         const badgeCls = status === "online" ? "clean" : status === "offline" ? "critical" : "needs_attention";
         return `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);">
+          <div class="cam-list-card">
             <div style="min-width:200px;flex:1;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:0.88rem;">${escapeHtml(cam.company_id)} / ${escapeHtml(cam.camera_id)}</strong>
+                <strong style="font-size:0.9rem;">${escapeHtml(cam.company_id)} / ${escapeHtml(cam.camera_id)}</strong>
                 ${cam.name ? `<span style="font-size:0.82rem;color:var(--text-secondary);">· ${escapeHtml(cam.name)}</span>` : ""}
                 <span class="status-badge ${badgeCls}" style="font-size:0.7rem;padding:2px 8px;">${escapeHtml(status.replace("_", " "))}</span>
               </div>
-              <div style="font-family:ui-monospace,monospace;font-size:0.75rem;color:var(--text-muted);margin-top:3px;word-break:break-all;">
+              <div class="cam-list-url">
                 ${escapeHtml(cam.stream_url_masked)} · Every ${cam.capture_interval_seconds}s ${cam.capture_enabled ? "" : "(Paused)"}
               </div>
             </div>
@@ -4049,10 +4397,14 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Failed to update camera.");
-        showToast(enable ? "Auto-capture resumed" : "Auto-capture paused", "success");
+        const msg = enable ? "Auto-capture resumed." : "Auto-capture paused.";
+        showToast(msg, "success");
+        showCamFeedback(msg, "success");
         await loadCameras();
       } catch (err) {
-        showToast(err.message || "Failed to update camera.", "error");
+        const msg = err.message || "Failed to update camera.";
+        showToast(msg, "error");
+        showCamFeedback(msg, "error");
         setBtnLoading(btn, false);
       }
     }
@@ -4063,21 +4415,32 @@
         const res = await fetch(`/api/v1/cameras/${camId}`, { method: "DELETE" });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || `Failed to delete camera "${label}".`);
-        showToast(`Camera "${label}" deleted`, "success");
+        const msg = `Camera "${label}" deleted.`;
+        showToast(msg, "success");
+        showCamFeedback(msg, "success");
+        if (String($("camEditDbId").value) === String(camId)) closeCameraForm();
         await loadCameras();
       } catch (err) {
-        showToast(err.message || "Failed to delete camera.", "error");
+        const msg = err.message || "Failed to delete camera.";
+        showToast(msg, "error");
+        showCamFeedback(msg, "error");
         setBtnLoading(btn, false);
       }
     }
 
     $("openCamerasBtn").addEventListener("click", () => {
-      resetCameraForm();
+      hideCamFeedback();
+      closeCameraForm();
       loadCameras();
       openModal("camerasModal");
     });
     $("openGuideBtn").addEventListener("click", () => openModal("guideModal"));
-    $("resetCamFormBtn").addEventListener("click", resetCameraForm);
+    $("resetCamFormBtn").addEventListener("click", openNewCameraForm);
+    $("cancelCamFormBtn").addEventListener("click", closeCameraForm);
+    $("cancelCamFormBtnBottom").addEventListener("click", closeCameraForm);
+    $("camFeedbackClose").addEventListener("click", hideCamFeedback);
+    $("modeBuilderBtn").addEventListener("click", () => setStreamMode("builder"));
+    $("modeDirectBtn").addEventListener("click", () => setStreamMode("direct"));
     $("camBrand").addEventListener("change", populateUrlTemplates);
     $("camUrlTemplate").addEventListener("change", onTemplateChange);
     ["camUsername", "camPassword", "camHostIp", "camPort", "camChannel", "camCustomUrl"].forEach((id) => {
@@ -4086,11 +4449,16 @@
 
     $("cameraForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      hideCamFeedback();
       const editId = $("camEditDbId").value;
       const builtUrl = buildStreamUrl(false);
 
       if (!editId && !builtUrl) {
-        showToast("Please fill in the NVR/DVR IP and channel (or custom URL).", "error");
+        const msg = camStreamMode === "direct"
+          ? "Please paste a full Stream URL before saving."
+          : "Please fill in the NVR/DVR IP and channel (or switch to Direct Stream URL).";
+        showToast(msg, "error");
+        showCamFeedback(msg, "error");
         return;
       }
 
@@ -4114,12 +4482,18 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || "Failed to save camera.");
-        showToast(editId ? "Camera updated successfully" : "Camera saved & synced for agent", "success");
+        const msg = editId
+          ? `Camera "${payload.camera_id}" updated successfully.`
+          : `Camera "${payload.camera_id}" saved and synced for agent.`;
+        showToast(msg, "success");
+        showCamFeedback(msg, "success");
         setBtnLoading(btn, false);
-        resetCameraForm();
+        closeCameraForm();
         await loadCameras();
       } catch (err) {
-        showToast(err.message || "Failed to save camera.", "error");
+        const msg = err.message || "Failed to save camera.";
+        showToast(msg, "error");
+        showCamFeedback(msg, "error");
         setBtnLoading(btn, false);
       }
     });
