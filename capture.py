@@ -254,7 +254,7 @@ def main() -> None:
                     last_heartbeat_epoch[cam_db_id] = time.time()
                     print(
                         f"[CAPTURED] {company_id}/{camera_id} -> "
-                        f"Score {result.get('cleanliness_score')}/100 ({result.get('status')}) "
+                        f"Score {round(float(result.get('cleanliness_score') or 0) / 10.0, 1):.1f}/10 ({result.get('status')}) "
                         f"-> {result.get('image_url')}"
                     )
                     send_heartbeat(

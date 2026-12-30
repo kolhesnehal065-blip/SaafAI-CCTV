@@ -440,7 +440,7 @@ class SaafAIAgentWindow:
                         last_heartbeat_epoch[cam_db_id] = time.time()
                         self._log(
                             f"CAPTURED {company_id}/{camera_id} -> "
-                            f"Score {res.get('cleanliness_score')}/100 ({res.get('status')})"
+                            f"Score {round(float(res.get('cleanliness_score') or 0) / 10.0, 1):.1f}/10 ({res.get('status')})"
                         )
                         send_heartbeat(
                             base_url,

@@ -4,10 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#2563EB" />
+  <link rel="icon" type="image/jpeg" href="/static/assets/saafai-logo.jpg" />
   <title>saafAI CCTV — Cleanliness Frame Archive</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #f4f7fc;
@@ -2107,22 +2108,1071 @@
       color: var(--text-muted);
       margin-top: 3px;
     }
+    /* ===== Hierarchical Flow & AI Model Toggle ===== */
+    .ai-toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.9);
+      font-family: 'Poppins', var(--font-sans, sans-serif);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .ai-toggle-wrap.pugarch {
+      border-color: #a7f3d0;
+      background: #ecfdf5;
+      color: #065f46;
+    }
+    .ai-toggle-wrap.gemini {
+      border-color: #c7d2fe;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .ai-switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+    .ai-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .ai-slider {
+      position: absolute;
+      inset: 0;
+      background: #6366f1;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .ai-slider::before {
+      content: "";
+      position: absolute;
+      height: 13px;
+      width: 13px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .ai-switch input:checked + .ai-slider {
+      background: #059669;
+    }
+    .ai-switch input:checked + .ai-slider::before {
+      transform: translateX(15px);
+    }
+    .ai-switch input:focus-visible + .ai-slider {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+    .ai-badge-text {
+      white-space: nowrap;
+      letter-spacing: -0.01em;
+    }
+
+    #hierApp {
+      font-family: 'Poppins', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .hier-shell {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    .hier-breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+    .hier-breadcrumb a {
+      color: var(--brand);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .hier-breadcrumb a:hover { text-decoration: underline; }
+    .hier-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    .hier-title {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .hier-sub {
+      margin: 4px 0 0;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    .hier-search-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .hier-input {
+      font-family: 'Poppins', sans-serif;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .hier-input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(47, 102, 208, 0.12);
+    }
+    .hier-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
+      margin-bottom: 28px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(203, 213, 225, 0.72);
+      border-radius: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+    }
+    @media (max-width: 960px) {
+      .hier-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hier-kpi-card { border-bottom: 1px solid rgba(226, 232, 240, 0.9); }
+      .hier-kpi-card:nth-child(2n) { border-right: 0; }
+      .hier-kpi-card:nth-last-child(-n+2) { border-bottom: 0; }
+    }
+    @media (max-width: 540px) {
+      .hier-kpi-grid { grid-template-columns: 1fr; }
+      .hier-kpi-card { border-right: 0; border-bottom: 1px solid rgba(226, 232, 240, 0.9); }
+      .hier-kpi-card:last-child { border-bottom: 0; }
+    }
+    .hier-kpi-card {
+      position: relative;
+      background: transparent;
+      border: 0;
+      border-right: 1px solid rgba(226, 232, 240, 0.85);
+      border-radius: 0;
+      padding: 18px 22px;
+      box-shadow: none;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      transition: background 0.18s ease;
+    }
+    .hier-kpi-card:last-child {
+      border-right: 0;
+    }
+    .hier-kpi-card:hover {
+      background: rgba(248, 250, 252, 0.85);
+    }
+    .hier-kpi-card.is-model-card.pugarch {
+      background: linear-gradient(135deg, rgba(236, 253, 245, 0.72), rgba(255, 255, 255, 0.6));
+    }
+    .hier-kpi-card.is-model-card.gemini {
+      background: linear-gradient(135deg, rgba(238, 242, 255, 0.78), rgba(255, 255, 255, 0.6));
+    }
+    .hier-kpi-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+    .hier-kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hier-kpi-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: #eff6ff;
+      color: #2563eb;
+      border: 1px solid rgba(191, 219, 254, 0.75);
+    }
+    .hier-kpi-icon.green { background: #ecfdf5; color: #059669; border-color: rgba(167, 243, 208, 0.85); }
+    .hier-kpi-icon.amber { background: #fffbeb; color: #d97706; border-color: rgba(253, 230, 138, 0.85); }
+    .hier-kpi-icon.indigo { background: #eef2ff; color: #4f46e5; border-color: rgba(199, 210, 254, 0.85); }
+    .hier-kpi-icon.slate { background: #f1f5f9; color: #475569; border-color: rgba(226, 232, 240, 0.9); }
+    .hier-kpi-label {
+      font-size: 0.69rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .hier-kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hier-kpi-value.green { color: #059669; }
+    .hier-kpi-value.amber { color: #d97706; }
+    .hier-kpi-value.red { color: #e11d48; }
+    .hier-kpi-value.indigo { color: #4f46e5; }
+    .hier-kpi-sub {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hier-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 14px;
+      padding: 0 2px;
+    }
+    .hier-section-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #64748b;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hier-section-count {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #334155;
+      background: rgba(226, 232, 240, 0.75);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hier-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: capitalize;
+      border: 1px solid transparent;
+      line-height: 1.2;
+    }
+    .hier-status-pill::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: currentColor;
+    }
+    .hier-status-pill.clean {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+    .hier-status-pill.needs_attention {
+      background: #fffbeb;
+      color: #b45309;
+      border-color: #fde68a;
+    }
+    .hier-status-pill.critical {
+      background: #fff1f2;
+      color: #be123c;
+      border-color: #fecdd3;
+    }
+    .hier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .hier-card {
+      position: relative;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(203, 213, 225, 0.68);
+      border-radius: 16px;
+      padding: 18px 20px 15px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: 100%;
+      text-align: left;
+      overflow: hidden;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .hier-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--brand);
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    .hier-card.status-needs_attention::before { background: #f59e0b; opacity: 0.85; }
+    .hier-card.status-offline::before { background: #e11d48; opacity: 0.85; }
+    .hier-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(37, 99, 235, 0.42);
+      box-shadow: 0 14px 30px -12px rgba(15, 23, 42, 0.12);
+    }
+    .hier-card:hover::before { opacity: 1; }
+    .hier-card:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+    .hier-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .hier-card-ident {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .hier-zone-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      color: #1d4ed8;
+      border: 1px solid rgba(191, 219, 254, 0.85);
+    }
+    .hier-zone-avatar.pf {
+      background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+      color: #334155;
+      border-color: rgba(203, 213, 225, 0.85);
+    }
+    .hier-zone-avatar.warn {
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      color: #b45309;
+      border-color: rgba(253, 230, 138, 0.9);
+    }
+    .hier-zone-avatar.danger {
+      background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+      color: #be123c;
+      border-color: rgba(254, 205, 211, 0.9);
+    }
+    .hier-card-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .hier-card-title {
+      font-size: 0.98rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hier-card-loc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hier-code-pill {
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      letter-spacing: 0.04em;
+      max-width: 108px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hier-cap-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .hier-cap-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      overflow: hidden;
+    }
+    .hier-cap-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+      transition: width 0.35s ease;
+    }
+    .hier-cap-fill.green { background: linear-gradient(90deg, #10b981, #059669); }
+    .hier-cap-fill.amber { background: linear-gradient(90deg, #fbbf24, #d97706); }
+    .hier-stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.79rem;
+      color: var(--text-secondary);
+      padding-top: 10px;
+      border-top: 1px solid rgba(226, 232, 240, 0.78);
+      font-variant-numeric: tabular-nums;
+    }
+    .hier-stat-row strong { color: var(--text); font-weight: 600; }
+    .hier-card-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .hier-ghost-edit {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #64748b;
+      font-size: 0.76rem;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .hier-ghost-edit:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #e2e8f0;
+    }
+    .hier-card-arrow {
+      color: #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      transition: transform 0.18s ease, color 0.18s ease;
+    }
+    .hier-card:hover .hier-card-arrow {
+      transform: translateX(3px);
+      color: var(--brand);
+    }
+
+    /* Login View */
+    .login-page {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background: radial-gradient(circle at top left, rgba(47, 102, 208, 0.08), transparent 45%), var(--bg);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.07);
+    }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .login-brand img {
+      height: 36px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    .login-pw-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .login-pw-wrap input { padding-right: 64px; width: 100%; }
+    .login-pw-toggle {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--brand);
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .login-error {
+      background: var(--red-soft);
+      border: 1px solid var(--red-border);
+      color: #991b1b;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .login-error.show { display: block; }
+
+    /* Camera Chips & Filter Bar */
+    .hier-summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+    }
+    .hier-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hier-chip {
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .hier-chip:hover { border-color: var(--brand); color: var(--text); }
+    .hier-chip.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+    .hier-filter-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hier-filter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    .hier-filter-group label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+    .hier-filter-group input,
+    .hier-filter-group select {
+      width: 100%;
+    }
+    .hier-img-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .hier-img-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+    }
+    .hier-img-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      background: #e2e8f0;
+      cursor: zoom-in;
+      display: block;
+    }
+    .hier-img-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .hier-model-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+    .hier-model-badge.pugarch {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .hier-model-badge.gemini {
+      background: #eef2ff;
+      color: #3730a3;
+      border: 1px solid #c7d2fe;
+    }
+    .hier-skeleton {
+      height: 260px;
+      border-radius: 16px;
+      background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 50%, #eef2f7 75%);
+      background-size: 200% 100%;
+      animation: hierPulse 1.4s infinite;
+      border: 1px solid var(--border);
+    }
+    @keyframes hierPulse {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .hier-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 44px 20px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+    .hier-lightbox-img {
+      width: 100%;
+      max-height: 72vh;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #0b1220;
+    }
+    @media (max-width: 720px) {
+      .ai-badge-text { display: none; }
+      .hier-shell { padding: 18px 14px 48px; }
+      .hier-title { font-size: 1.3rem; }
+    }
+
+    /* ===== Left Hierarchy Side Panel ===== */
+    body.hier-mode .topbar-inner {
+      max-width: 100%;
+    }
+    .sidebar-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .sidebar-toggle-btn:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .hier-layout {
+      display: flex;
+      align-items: stretch;
+      min-height: calc(100vh - 63px);
+      width: 100%;
+      position: relative;
+    }
+    .hier-layout > #hierApp {
+      flex: 1;
+      min-width: 0;
+    }
+    .hier-sidebar {
+      width: 272px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 63px;
+      height: calc(100vh - 63px);
+      font-family: 'Poppins', 'Inter', system-ui, sans-serif;
+      z-index: 30;
+      transition: width 0.2s ease, margin-left 0.2s ease, transform 0.22s ease;
+    }
+    .hier-layout.sidebar-collapsed .hier-sidebar {
+      width: 0;
+      margin-left: -1px;
+      overflow: hidden;
+      border-right: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .hier-sidebar-head {
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hier-sidebar-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hier-sidebar-eyebrow {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .hier-sidebar-search {
+      width: 100%;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.8rem;
+      padding: 7px 10px 7px 30px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .hier-sidebar-search:focus {
+      background: var(--surface);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(47, 102, 208, 0.1);
+    }
+    .hier-sidebar-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .hier-sidebar-search-wrap svg {
+      position: absolute;
+      left: 9px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .hier-sidebar-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hier-nav-root {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.83rem;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .hier-nav-root:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+    .hier-nav-root.active {
+      background: var(--brand-soft);
+      color: var(--brand-dark);
+    }
+    .hier-nav-count {
+      margin-left: auto;
+      font-size: 0.69rem;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .hier-nav-root.active .hier-nav-count {
+      background: #dbeafe;
+      color: var(--brand-dark);
+    }
+    .hier-tree-label {
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      padding: 10px 10px 4px;
+    }
+    .hier-tree-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hier-tree-company {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 10px;
+      padding: 2px 4px 2px 2px;
+      transition: background 0.14s ease;
+    }
+    .hier-tree-company:hover {
+      background: var(--surface-muted);
+    }
+    .hier-tree-company.active {
+      background: var(--brand-soft);
+    }
+    .hier-tree-chevron {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.16s ease, color 0.14s ease, background 0.14s ease;
+    }
+    .hier-tree-chevron:hover {
+      color: var(--text);
+      background: rgba(15, 23, 42, 0.06);
+    }
+    .hier-tree-chevron.expanded svg {
+      transform: rotate(90deg);
+    }
+    .hier-tree-chevron svg {
+      transition: transform 0.16s ease;
+    }
+    .hier-tree-comp-btn {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 500;
+      color: var(--text);
+      padding: 6px 6px 6px 2px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      text-align: left;
+    }
+    .hier-tree-company.active .hier-tree-comp-btn {
+      color: var(--brand-dark);
+      font-weight: 600;
+    }
+    .hier-tree-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .hier-tree-children {
+      margin-left: 14px;
+      padding-left: 10px;
+      border-left: 1.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 1px;
+      margin-bottom: 4px;
+    }
+    .hier-tree-platform {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .hier-tree-platform:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+    .hier-tree-platform.active {
+      background: var(--brand);
+      color: #fff;
+      font-weight: 600;
+    }
+    .hier-tree-platform.active .hier-nav-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .hier-tree-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #10b981;
+    }
+    .hier-tree-dot.needs_attention { background: #f59e0b; }
+    .hier-tree-dot.offline { background: #ef4444; }
+    .hier-tree-platform.active .hier-tree-dot {
+      background: #fff;
+    }
+    .hier-tree-empty {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      padding: 4px 8px;
+      font-style: italic;
+    }
+    .hier-sidebar-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-soft);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hier-sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.32);
+      backdrop-filter: blur(2px);
+      z-index: 45;
+    }
+    .hier-sidebar-backdrop.show {
+      display: block;
+    }
+    @media (max-width: 960px) {
+      .hier-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        width: 280px !important;
+        margin-left: 0 !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: translateX(-100%);
+        z-index: 50;
+        box-shadow: var(--shadow-lg);
+      }
+      .hier-layout.mobile-sidebar-open .hier-sidebar {
+        transform: translateX(0);
+      }
+    }
   </style>
 </head>
 <body>
   <!-- Sticky Header -->
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="/" class="brand" aria-label="saafAI Home">
-        <span class="brand-logo-wrap">
-          <img src="/static/assets/saafai-logo.jpg" alt="saafAI" class="brand-logo" />
-        </span>
-        <span class="brand-divider"></span>
-        <span class="brand-tag">CCTV Cleanliness Archive</span>
-      </a>
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" title="Toggle hierarchy panel" aria-label="Toggle hierarchy panel" style="display:none;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <a href="/" class="brand" aria-label="saafAI Home">
+          <span class="brand-logo-wrap">
+            <img src="/static/assets/saafai-logo.jpg" alt="saafAI" class="brand-logo" />
+          </span>
+          <span class="brand-divider"></span>
+          <span class="brand-tag">CCTV Cleanliness Archive</span>
+        </a>
+      </div>
       <div class="topbar-actions">
-        <span class="pill-status hide-sm" id="aiPill"><span class="dot"></span><span>AI Ready</span></span>
-        <span class="pill-status hide-sm" id="storagePill"><span class="dot"></span><span>Cloudinary</span></span>
+        <label class="ai-toggle-wrap pugarch" id="aiToggleWrap" title="Toggle ON for PugArch AI (strict), OFF for Gemini 2.5 Flash">
+          <span class="ai-switch">
+            <input type="checkbox" id="aiModelToggle" checked aria-label="Use PugArch AI scoring model" />
+            <span class="ai-slider"></span>
+          </span>
+          <span class="ai-badge-text" id="aiModelBadge">Scoring: PugArch AI</span>
+        </label>
         <button class="btn btn-icon" id="refreshBtn" title="Refresh frames" aria-label="Refresh">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
         </button>
@@ -2134,6 +3184,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
           <span>Cameras<span class="btn-label-sm" id="camCountBadge"></span></span>
         </button>
+        <button class="btn" id="logoutBtn" style="display:none;" title="Sign out">Logout</button>
         <button class="btn btn-primary" id="openUploadBtn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
           <span>Upload<span class="btn-label-sm"> Frame</span></span>
@@ -2141,6 +3192,116 @@
       </div>
     </div>
   </header>
+
+  <div class="hier-layout" id="hierLayout" style="display:none;">
+    <div class="hier-sidebar-backdrop" id="hierSidebarBackdrop"></div>
+    <aside class="hier-sidebar" id="hierSidebar" aria-label="Hierarchy navigation">
+      <div class="hier-sidebar-head">
+        <div class="hier-sidebar-title-row">
+          <span class="hier-sidebar-eyebrow">Location Hierarchy</span>
+          <button type="button" class="btn btn-icon" id="sidebarCloseBtn" title="Collapse panel" aria-label="Collapse panel" style="width:26px;height:26px;border-radius:8px;padding:0;font-size:0.78rem;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+        </div>
+        <div class="hier-sidebar-search-wrap">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="hierSidebarSearch" class="hier-sidebar-search" type="search" placeholder="Filter companies or platforms..." autocomplete="off" />
+        </div>
+      </div>
+      <nav class="hier-sidebar-body" id="hierTree"></nav>
+      <div class="hier-sidebar-footer" id="hierSidebarFooter">
+        <span>0 Companies</span>
+        <span>0 Platforms</span>
+      </div>
+    </aside>
+    <div id="hierApp" style="display:none;"></div>
+  </div>
+
+  <!-- Add Company Modal -->
+  <div class="modal-backdrop" id="addCompanyModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addCompanyTitle" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 id="addCompanyTitle">Add Company / Zone</h2>
+        <button class="btn btn-icon" data-close="addCompanyModal" aria-label="Close">✕</button>
+      </div>
+      <form id="addCompanyForm" class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <input type="hidden" id="editCompanyId" />
+        <div class="field">
+          <label for="newCompanyName">Company Name *</label>
+          <input id="newCompanyName" type="text" placeholder="e.g. Railway Pune" required autocomplete="off" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="newCompanyCode">Code</label>
+            <input id="newCompanyCode" type="text" placeholder="e.g. CR-PNQ" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="newCompanyLocation">Location</label>
+            <input id="newCompanyLocation" type="text" placeholder="e.g. Pune, Maharashtra" autocomplete="off" />
+          </div>
+        </div>
+        <div class="modal-footer" style="padding:8px 0 0;border:none;">
+          <button type="button" class="btn" data-close="addCompanyModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveCompanyBtn">Add Company</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Platforms Modal (Single or Bulk) -->
+  <div class="modal-backdrop" id="addPlatformModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addPlatformTitle" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 id="addPlatformTitle">Add Platforms</h2>
+        <button class="btn btn-icon" data-close="addPlatformModal" aria-label="Close">✕</button>
+      </div>
+      <form id="addPlatformForm" class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <input type="hidden" id="editPlatformId" />
+        <div id="pfModeTabs" class="cam-seg-tabs" role="tablist" aria-label="Add platform mode" style="width:fit-content;">
+          <button type="button" class="cam-seg-btn active" id="pfModeSingleBtn" role="tab" aria-selected="true">Single Platform</button>
+          <button type="button" class="cam-seg-btn" id="pfModeBulkBtn" role="tab" aria-selected="false">Bulk Generate</button>
+        </div>
+        <div id="pfSingleFields" class="form-grid">
+          <div class="field">
+            <label for="newPfNumber">Platform Number *</label>
+            <input id="newPfNumber" type="text" placeholder="e.g. 5" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="newPfName">Label (optional)</label>
+            <input id="newPfName" type="text" placeholder="e.g. Platform 5" autocomplete="off" />
+          </div>
+          <div class="field full" id="editPfStatusWrap" style="display:none;">
+            <label for="editPfStatus">Status</label>
+            <select id="editPfStatus">
+              <option value="active">Active</option>
+              <option value="needs_attention">Needs Attention</option>
+              <option value="offline">Offline</option>
+            </select>
+          </div>
+        </div>
+        <div id="pfBulkFields" class="field" style="display:none;">
+          <label for="newPfCount">Number of Platforms to Add *</label>
+          <input id="newPfCount" type="number" min="1" max="50" value="6" />
+          <div class="cam-helper">Automatically creates sequential platforms (e.g., Platform 5, Platform 6...).</div>
+        </div>
+        <div class="modal-footer" style="padding:8px 0 0;border:none;">
+          <button type="button" class="btn" data-close="addPlatformModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="savePlatformBtn">Add Platforms</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal for Filtered CCTV Frames -->
+  <div class="modal-backdrop" id="hierLightboxModal">
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="hierLightboxTitle">
+      <div class="modal-header">
+        <h2 id="hierLightboxTitle">CCTV Frame Preview</h2>
+        <button class="btn btn-icon" data-close="hierLightboxModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="hierLightboxBody" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
 
   <main class="shell">
     <div class="alert-banner" id="alertBanner"></div>
@@ -2911,14 +4072,20 @@
               : data.ai_mode === "gemini_vision"
                 ? `Gemini (${data.model})`
                 : "Demo AI";
-        $("aiPill").innerHTML = `<span class="dot"></span><span>${esc(aiText)}</span>`;
+        if ($("aiPill")) {
+          $("aiPill").innerHTML = `<span class="dot"></span><span>${esc(aiText)}</span>`;
+        }
         if (data.cloudinary_configured) {
-          $("storagePill").className = "pill-status hide-sm";
-          $("storagePill").innerHTML = `<span class="dot"></span><span>Cloudinary Ready</span>`;
+          if ($("storagePill")) {
+            $("storagePill").className = "pill-status hide-sm";
+            $("storagePill").innerHTML = `<span class="dot"></span><span>Cloudinary Ready</span>`;
+          }
           $("alertBanner").classList.remove("visible");
         } else {
-          $("storagePill").className = "pill-status warn hide-sm";
-          $("storagePill").innerHTML = `<span class="dot"></span><span>Cloudinary Missing</span>`;
+          if ($("storagePill")) {
+            $("storagePill").className = "pill-status warn hide-sm";
+            $("storagePill").innerHTML = `<span class="dot"></span><span>Cloudinary Missing</span>`;
+          }
           $("alertBanner").textContent = "Cloudinary is not configured yet. Uploading new frames requires CLOUDINARY_URL or API keys in environment variables.";
           $("alertBanner").classList.add("visible");
         }
@@ -4018,7 +5185,7 @@
         $("uploadForm").reset();
         $("uploadPreview").style.display = "none";
         state.uploadFile = null;
-        showToast(`Frame analyzed: ${data.cleanliness_score}/100`, "success");
+        showToast(`Frame analyzed: ${(Number(data.cleanliness_score ?? 0) / 10).toFixed(1)}/10`, "success");
         await loadFrames();
         if (data.id) openDetail(data.id);
       } catch (err) {
@@ -4502,6 +5669,1331 @@
     loadHealth();
     loadFrames();
     loadCameras();
+
+    /* =====================================================================
+     * Hierarchical CCTV Flow + Persistent AI Model Toggle
+     * Routes:
+     *   /login
+     *   /companies
+     *   /companies/:companyId/platforms
+     *   /companies/:companyId/platforms/:platformId/cameras
+     * ===================================================================== */
+    const AUTH_KEY = "saafai_auth_session";
+    const MODEL_KEY = "saafai_use_pugarch_ai";
+
+    function getUsePugArchAI() {
+      const saved = localStorage.getItem(MODEL_KEY);
+      return saved === null ? true : saved === "true";
+    }
+    function setUsePugArchAI(val) {
+      localStorage.setItem(MODEL_KEY, String(Boolean(val)));
+      syncAiToggleUI();
+    }
+    function getActiveModelProvider() {
+      return getUsePugArchAI() ? "pugarch" : "gemini-2.5-flash";
+    }
+    function getActiveModelLabel() {
+      return getUsePugArchAI() ? "PugArch AI" : "Gemini 2.5 Flash";
+    }
+    function syncAiToggleUI() {
+      const usePug = getUsePugArchAI();
+      const input = $("aiModelToggle");
+      const wrap = $("aiToggleWrap");
+      const badge = $("aiModelBadge");
+      if (input) input.checked = usePug;
+      if (wrap) {
+        wrap.classList.toggle("pugarch", usePug);
+        wrap.classList.toggle("gemini", !usePug);
+      }
+      if (badge) {
+        badge.textContent = usePug ? "Scoring: PugArch AI" : "Scoring: Gemini 2.5 Flash";
+      }
+      const inlineBadge = $("hierActiveModelBadge");
+      if (inlineBadge) {
+        inlineBadge.className = `hier-model-badge ${usePug ? "pugarch" : "gemini"}`;
+        inlineBadge.textContent = usePug ? "Scoring: PugArch AI" : "Scoring: Gemini 2.5 Flash";
+      }
+      const kpiModel = $("kpiActiveModel");
+      if (kpiModel) {
+        kpiModel.textContent = usePug ? "PugArch AI" : "Gemini 2.5 Flash";
+        kpiModel.className = `hier-kpi-value ${usePug ? "green" : "indigo"}`;
+        kpiModel.style.fontSize = "1.05rem";
+        const modelCard = kpiModel.closest(".hier-kpi-card");
+        if (modelCard) {
+          modelCard.classList.toggle("pugarch", usePug);
+          modelCard.classList.toggle("gemini", !usePug);
+        }
+      }
+    }
+
+    const aiToggleEl = $("aiModelToggle");
+    if (aiToggleEl) {
+      aiToggleEl.addEventListener("change", (e) => {
+        const usePug = Boolean(e.target.checked);
+        setUsePugArchAI(usePug);
+        showToast(
+          usePug
+            ? "Switched to PugArch AI model (Gemini disabled)"
+            : "Switched to Gemini 2.5 Flash (PugArch AI paused)",
+          "success"
+        );
+      });
+    }
+    syncAiToggleUI();
+
+    function getAuthSession() {
+      try {
+        const raw = localStorage.getItem(AUTH_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.username ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    function clearAuthSession() {
+      localStorage.removeItem(AUTH_KEY);
+    }
+
+    const logoutBtnEl = $("logoutBtn");
+    if (logoutBtnEl) {
+      logoutBtnEl.addEventListener("click", () => {
+        clearAuthSession();
+        showToast("Signed out", "");
+        hierNavigate("/login");
+      });
+    }
+
+    // TODO: connect to backend endpoint if persisting custom mock fallback externally
+    const MOCK_COMPANIES = [
+      { id: "railway-mumbai", name: "Railway Mumbai", code: "CR-MUM", location: "CSMT, Mumbai, Maharashtra", platform_count: 4, camera_count: 10 },
+      { id: "railway-nagpur", name: "Railway Nagpur", code: "CR-NGP", location: "Nagpur Junction, Maharashtra", platform_count: 3, camera_count: 7 },
+      { id: "railway-pune", name: "Railway Pune", code: "CR-PNQ", location: "Pune Junction, Maharashtra", platform_count: 3, camera_count: 7 },
+      { id: "railway-delhi", name: "Railway Delhi", code: "NR-DEL", location: "New Delhi Station, Delhi", platform_count: 4, camera_count: 10 },
+      { id: "railway-bengaluru", name: "Railway Bengaluru", code: "SWR-BLR", location: "KSR Bengaluru City, Karnataka", platform_count: 3, camera_count: 7 },
+      { id: "railway-hyderabad", name: "Railway Hyderabad", code: "SCR-HYD", location: "Secunderabad Junction, Telangana", platform_count: 3, camera_count: 7 },
+    ];
+    const MOCK_PLATFORMS = {
+      "railway-mumbai": [
+        { id: "pf-1", name: "Platform 1 — Harbour Line", number: "1", camera_count: 3, status: "active" },
+        { id: "pf-2", name: "Platform 2 — Southbound Local", number: "2", camera_count: 3, status: "active" },
+        { id: "pf-3", name: "Platform 3 — Foot Over Bridge", number: "3", camera_count: 2, status: "needs_attention" },
+        { id: "pf-4", name: "Platform 4 — Express Concourse", number: "4", camera_count: 2, status: "active" },
+      ],
+      "railway-nagpur": [
+        { id: "pf-1", name: "Platform 1 — Main Line East", number: "1", camera_count: 3, status: "active" },
+        { id: "pf-2", name: "Platform 2 — Waiting Hall", number: "2", camera_count: 2, status: "needs_attention" },
+        { id: "pf-3", name: "Platform 3 — West Exit", number: "3", camera_count: 2, status: "active" },
+      ],
+      "railway-pune": [
+        { id: "pf-1", name: "Platform 1 — Deccan Queen", number: "1", camera_count: 3, status: "active" },
+        { id: "pf-2", name: "Platform 2 — Central FOB", number: "2", camera_count: 2, status: "active" },
+        { id: "pf-3", name: "Platform 3 — East Booking Hall", number: "3", camera_count: 2, status: "needs_attention" },
+      ],
+      "railway-delhi": [
+        { id: "pf-1", name: "Platform 1 — Rajdhani Express", number: "1", camera_count: 3, status: "active" },
+        { id: "pf-2", name: "Platform 2 — Ajmeri Gate Entry", number: "2", camera_count: 3, status: "needs_attention" },
+        { id: "pf-3", name: "Platform 3 — Metro Connector", number: "3", camera_count: 2, status: "active" },
+        { id: "pf-4", name: "Platform 4 — Paharganj Exit", number: "4", camera_count: 2, status: "active" },
+      ],
+      "railway-bengaluru": [
+        { id: "pf-1", name: "Platform 1 — Shatabdi Terminal", number: "1", camera_count: 3, status: "active" },
+        { id: "pf-2", name: "Platform 2 — North Concourse", number: "2", camera_count: 2, status: "active" },
+        { id: "pf-3", name: "Platform 3 — Subway Passage", number: "3", camera_count: 2, status: "needs_attention" },
+      ],
+      "railway-hyderabad": [
+        { id: "pf-1", name: "Platform 1 — Main Departure", number: "1", camera_count: 3, status: "active" },
+        { id: "pf-2", name: "Platform 2 — Food Court Wing", number: "2", camera_count: 2, status: "needs_attention" },
+        { id: "pf-3", name: "Platform 3 — MMTS Link", number: "3", camera_count: 2, status: "active" },
+      ],
+    };
+
+    function buildMockFramesForPlatform(companyId, platformId) {
+      const today = new Date().toISOString().slice(0, 10);
+      const compactDate = today.replace(/-/g, "");
+      const modelLabel = getActiveModelLabel();
+      const modelKey = getActiveModelProvider();
+      const prefixMap = {
+        "railway-mumbai": "csmt",
+        "railway-nagpur": "ngp",
+        "railway-pune": "pnq",
+        "railway-delhi": "ndls",
+        "railway-bengaluru": "sbc",
+        "railway-hyderabad": "sc",
+      };
+      const prefix = prefixMap[companyId] || companyId.slice(0, 4);
+      const pfNum = platformId.replace(/^pf-/i, "");
+      const pfList = (hierState.platforms && hierState.platforms.length ? hierState.platforms : MOCK_PLATFORMS[companyId] || []);
+      const pfMeta = pfList.find((p) => p.id === platformId);
+      const camTotal = (pfMeta && pfMeta.camera_count) ? Math.min(3, Math.max(2, Number(pfMeta.camera_count))) : 2;
+
+      const camDefs = [
+        { suffix: "cam01", label: `PF-${pfNum} North Entry Escalator`, img: "/static/assets/platform-cam-1.jpg" },
+        { suffix: "cam02", label: `PF-${pfNum} Central Waiting Area`, img: "/static/assets/platform-cam-2.jpg" },
+        { suffix: "cam03", label: `PF-${pfNum} FOB & Water Cooler`, img: "/static/assets/platform-cam-3.jpg" },
+      ].slice(0, camTotal);
+
+      const slots = [
+        { time: "0730", label: "07:30", score: 94, status: "clean", img: "/static/assets/platform-cam-1.jpg" },
+        { time: "0900", label: "09:00", score: 86, status: "clean", img: "/static/assets/platform-cam-3.jpg" },
+        { time: "1115", label: "11:15", score: 68, status: "needs_attention", img: "/static/assets/platform-cam-2.jpg" },
+        { time: "1400", label: "14:00", score: 91, status: "clean", img: "/static/assets/platform-cam-1.jpg" },
+        { time: "1730", label: "17:30", score: 54, status: "critical", img: "/static/assets/platform-cam-4.jpg" },
+      ];
+
+      const out = [];
+      let idSeed = 9001;
+      slots.forEach((slot, sIdx) => {
+        const cam = camDefs[sIdx % camDefs.length];
+        out.push({
+          id: idSeed++,
+          company_id: companyId,
+          camera_id: `${prefix}-pf${pfNum}-${cam.suffix}`,
+          camera_name: cam.label,
+          captured_at: `${compactDate}_${slot.time}00`,
+          display_time: `${today} ${slot.label}`,
+          cleanliness_score: slot.score,
+          status: slot.status,
+          model_provider: modelKey,
+          model_label: modelLabel,
+          image_url: slot.img || cam.img,
+          is_mock: true,
+        });
+      });
+      return out;
+    }
+
+    let hierState = {
+      companies: [],
+      platforms: [],
+      platformsByCompany: {},
+      expandedCompanies: new Set(),
+      sidebarQuery: "",
+      sidebarCollapsed: localStorage.getItem("saafai_sidebar_collapsed") === "true",
+      mobileSidebarOpen: false,
+      currentCompany: null,
+      currentPlatform: null,
+      platformFrames: [],
+      pfAddMode: "single",
+    };
+
+    function isMobileViewport() {
+      return window.innerWidth <= 960;
+    }
+
+    function applySidebarLayoutState() {
+      const layout = $("hierLayout");
+      if (!layout) return;
+      layout.classList.toggle("sidebar-collapsed", Boolean(hierState.sidebarCollapsed) && !isMobileViewport());
+      layout.classList.toggle("mobile-sidebar-open", Boolean(hierState.mobileSidebarOpen) && isMobileViewport());
+      const backdrop = $("hierSidebarBackdrop");
+      if (backdrop) backdrop.classList.toggle("show", Boolean(hierState.mobileSidebarOpen) && isMobileViewport());
+    }
+
+    function toggleHierSidebar() {
+      if (isMobileViewport()) {
+        hierState.mobileSidebarOpen = !hierState.mobileSidebarOpen;
+      } else {
+        hierState.sidebarCollapsed = !hierState.sidebarCollapsed;
+        localStorage.setItem("saafai_sidebar_collapsed", String(hierState.sidebarCollapsed));
+      }
+      applySidebarLayoutState();
+    }
+
+    function closeMobileSidebar() {
+      if (hierState.mobileSidebarOpen) {
+        hierState.mobileSidebarOpen = false;
+        applySidebarLayoutState();
+      }
+    }
+
+    const sidebarToggleBtnEl = $("sidebarToggleBtn");
+    if (sidebarToggleBtnEl) sidebarToggleBtnEl.addEventListener("click", toggleHierSidebar);
+    const sidebarCloseBtnEl = $("sidebarCloseBtn");
+    if (sidebarCloseBtnEl) sidebarCloseBtnEl.addEventListener("click", toggleHierSidebar);
+    const sidebarBackdropEl = $("hierSidebarBackdrop");
+    if (sidebarBackdropEl) sidebarBackdropEl.addEventListener("click", closeMobileSidebar);
+    const sidebarSearchEl = $("hierSidebarSearch");
+    if (sidebarSearchEl) {
+      sidebarSearchEl.addEventListener("input", (e) => {
+        hierState.sidebarQuery = e.target.value || "";
+        renderSidebarTree();
+      });
+    }
+    window.addEventListener("resize", applySidebarLayoutState);
+
+    async function ensureSidebarCompanies(force = false) {
+      if (force || !hierState.companies.length) {
+        hierState.companies = await fetchCompaniesList();
+      }
+      return hierState.companies;
+    }
+
+    async function ensureCompanyPlatforms(companyId, force = false) {
+      if (!companyId) return [];
+      if (!force && Array.isArray(hierState.platformsByCompany[companyId])) {
+        return hierState.platformsByCompany[companyId];
+      }
+      let platforms = MOCK_PLATFORMS[companyId] || [{ id: "pf-1", name: "Platform 1", number: "1", camera_count: 2, status: "active" }];
+      try {
+        const res = await fetch(`/api/v1/companies/${encodeURIComponent(companyId)}/platforms`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.platforms)) platforms = data.platforms;
+        }
+      } catch (_) {}
+      hierState.platformsByCompany[companyId] = platforms;
+      return platforms;
+    }
+
+    async function toggleSidebarCompany(companyId) {
+      if (hierState.expandedCompanies.has(companyId)) {
+        hierState.expandedCompanies.delete(companyId);
+        renderSidebarTree();
+      } else {
+        hierState.expandedCompanies.add(companyId);
+        renderSidebarTree();
+        await ensureCompanyPlatforms(companyId);
+        renderSidebarTree();
+      }
+    }
+
+    function renderSidebarTree(routeOverride = null) {
+      const tree = $("hierTree");
+      const footer = $("hierSidebarFooter");
+      if (!tree) return;
+
+      const route = routeOverride || parseRoute(window.location.pathname);
+      const q = (hierState.sidebarQuery || "").trim().toLowerCase();
+      const companies = hierState.companies || [];
+      const totalCompanies = companies.length;
+      const totalPlatforms = companies.reduce((s, c) => s + Number(c.platform_count || 0), 0);
+
+      if (footer) {
+        footer.innerHTML = `<span>${totalCompanies} ${totalCompanies === 1 ? "Company" : "Companies"}</span><span>${totalPlatforms} Platforms</span>`;
+      }
+
+      const rootActive = route.view === "companies";
+      let html = `
+        <button type="button" class="hier-nav-root ${rootActive ? "active" : ""}" onclick="hierNavigate('/companies');closeMobileSidebar();">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+          <span>All Companies</span>
+          <span class="hier-nav-count">${totalCompanies}</span>
+        </button>
+        <div class="hier-tree-label">Companies &amp; Platforms</div>
+      `;
+
+      const visibleCompanies = companies.filter((c) => {
+        if (!q) return true;
+        const cMatch = (c.name || "").toLowerCase().includes(q) || (c.code || "").toLowerCase().includes(q);
+        const pfList = hierState.platformsByCompany[c.id] || [];
+        const pMatch = pfList.some((p) => (p.name || "").toLowerCase().includes(q) || String(p.number || "").toLowerCase().includes(q));
+        return cMatch || pMatch;
+      });
+
+      if (!visibleCompanies.length) {
+        html += `<div class="hier-tree-empty">No matching zones found.</div>`;
+        tree.innerHTML = html;
+        return;
+      }
+
+      html += visibleCompanies.map((c) => {
+        const isCompActive = (route.view === "platforms" && route.companyId === c.id);
+        const isExpanded = hierState.expandedCompanies.has(c.id) || (q && (hierState.platformsByCompany[c.id] || []).some((p) => (p.name || "").toLowerCase().includes(q)));
+        const pfList = hierState.platformsByCompany[c.id];
+        const pfCount = Array.isArray(pfList) ? pfList.length : Number(c.platform_count ?? 0);
+
+        let childrenHtml = "";
+        if (isExpanded) {
+          if (!Array.isArray(pfList)) {
+            childrenHtml = `<div class="hier-tree-children"><div class="hier-tree-empty">Loading platforms...</div></div>`;
+          } else {
+            const filteredPfs = q
+              ? pfList.filter((p) => (c.name || "").toLowerCase().includes(q) || (p.name || "").toLowerCase().includes(q) || String(p.number || "").toLowerCase().includes(q))
+              : pfList;
+            if (!filteredPfs.length) {
+              childrenHtml = `<div class="hier-tree-children"><div class="hier-tree-empty">No platforms configured</div></div>`;
+            } else {
+              childrenHtml = `<div class="hier-tree-children">` + filteredPfs.map((p) => {
+                const isPfActive = route.view === "cameras" && route.companyId === c.id && route.platformId === p.id;
+                const dotCls = p.status === "needs_attention" ? "needs_attention" : p.status === "offline" ? "offline" : "";
+                return `
+                  <button type="button" class="hier-tree-platform ${isPfActive ? "active" : ""}" title="${escapeHtml(p.name)}" onclick="hierNavigate('/companies/${encodeURIComponent(c.id)}/platforms/${encodeURIComponent(p.id)}/cameras');closeMobileSidebar();">
+                    <span class="hier-tree-dot ${dotCls}"></span>
+                    <span class="hier-tree-text">${escapeHtml(p.name)}</span>
+                    <span class="hier-nav-count">${p.camera_count ?? 2}</span>
+                  </button>
+                `;
+              }).join("") + `</div>`;
+            }
+          }
+        }
+
+        return `
+          <div class="hier-tree-group">
+            <div class="hier-tree-company ${isCompActive ? "active" : ""}">
+              <button type="button" class="hier-tree-chevron ${isExpanded ? "expanded" : ""}" aria-label="${isExpanded ? "Collapse" : "Expand"} ${escapeHtml(c.name)}" onclick="event.stopPropagation();toggleSidebarCompany('${escapeHtml(c.id)}')">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <button type="button" class="hier-tree-comp-btn" title="${escapeHtml(c.name)}" onclick="hierState.expandedCompanies.add('${escapeHtml(c.id)}');hierNavigate('/companies/${encodeURIComponent(c.id)}/platforms');closeMobileSidebar();">
+                <span class="hier-tree-text">${escapeHtml(c.name)}</span>
+                <span class="hier-nav-count">${pfCount}</span>
+              </button>
+            </div>
+            ${childrenHtml}
+          </div>
+        `;
+      }).join("");
+
+      tree.innerHTML = html;
+    }
+
+    function formatCapturedDisplay(cap) {
+      const s = String(cap || "");
+      const m = s.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
+      return s;
+    }
+
+    function frameModelLabel(f) {
+      if (f.model_label) return f.model_label;
+      const m = String(f.model_name || f.ai_mode || f.model_provider || "").toLowerCase();
+      if (m.includes("gemini")) return "Gemini 2.5 Flash";
+      return "PugArch AI";
+    }
+
+    function isGeminiFrame(f) {
+      return frameModelLabel(f).toLowerCase().includes("gemini");
+    }
+
+    function hierNavigate(path, replace = false) {
+      if (replace) {
+        window.history.replaceState({}, "", path);
+      } else {
+        window.history.pushState({}, "", path);
+      }
+      renderCurrentRoute();
+    }
+
+    function parseRoute(pathname) {
+      if (pathname === "/login") return { view: "login" };
+      if (pathname === "/companies") return { view: "companies" };
+      let m = pathname.match(/^\/companies\/([^/]+)\/platforms\/?$/);
+      if (m) return { view: "platforms", companyId: decodeURIComponent(m[1]) };
+      m = pathname.match(/^\/companies\/([^/]+)\/platforms\/([^/]+)\/cameras\/?$/);
+      if (m) return { view: "cameras", companyId: decodeURIComponent(m[1]), platformId: decodeURIComponent(m[2]) };
+      return { view: "root" };
+    }
+
+    function setChromeVisibility(isLogin) {
+      const topbar = document.querySelector(".topbar");
+      const legacyMain = document.querySelector("main.shell");
+      const hierLayout = $("hierLayout");
+      const hierApp = $("hierApp");
+      const logoutBtn = $("logoutBtn");
+      const sidebarToggleBtn = $("sidebarToggleBtn");
+      document.body.classList.toggle("hier-mode", !isLogin);
+      if (topbar) topbar.style.display = isLogin ? "none" : "";
+      if (legacyMain) legacyMain.style.display = "none";
+      if (hierLayout) hierLayout.style.display = isLogin ? "block" : "flex";
+      const sidebar = $("hierSidebar");
+      if (sidebar) sidebar.style.display = isLogin ? "none" : "";
+      if (hierApp) hierApp.style.display = "block";
+      if (logoutBtn) logoutBtn.style.display = (!isLogin && getAuthSession()) ? "" : "none";
+      if (sidebarToggleBtn) sidebarToggleBtn.style.display = isLogin ? "none" : "";
+      if (!isLogin) applySidebarLayoutState();
+    }
+
+    async function renderCurrentRoute() {
+      const route = parseRoute(window.location.pathname);
+      const session = getAuthSession();
+
+      if (route.view === "root") {
+        hierNavigate(session ? "/companies" : "/login", true);
+        return;
+      }
+
+      if (route.view !== "login" && !session) {
+        hierNavigate("/login", true);
+        return;
+      }
+
+      if (route.view === "login") {
+        setChromeVisibility(true);
+        renderLoginView();
+        return;
+      }
+
+      setChromeVisibility(false);
+      syncAiToggleUI();
+
+      // Sync left hierarchy panel
+      await ensureSidebarCompanies();
+      if (route.companyId) {
+        hierState.expandedCompanies.add(route.companyId);
+        renderSidebarTree(route);
+        ensureCompanyPlatforms(route.companyId).then(() => renderSidebarTree(route));
+      } else {
+        renderSidebarTree(route);
+      }
+
+      if (route.view === "companies") {
+        await renderCompaniesView();
+      } else if (route.view === "platforms") {
+        await renderPlatformsView(route.companyId);
+      } else if (route.view === "cameras") {
+        await renderCamerasView(route.companyId, route.platformId);
+      }
+    }
+
+    function renderLoginView() {
+      const app = $("hierApp");
+      app.innerHTML = `
+        <div class="login-page">
+          <div class="login-card">
+            <div class="login-brand">
+              <img src="/static/assets/saafai-logo.jpg" alt="saafAI" />
+              <div>
+                <div style="font-weight:700;font-size:1.1rem;color:var(--text);">saafAI CCTV</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);">Cleanliness Monitoring Portal</div>
+              </div>
+            </div>
+            <h1 style="font-size:1.3rem;margin:0 0 4px;">Sign in</h1>
+            <p style="font-size:0.84rem;color:var(--text-secondary);margin:0 0 20px;">Enter your operator credentials to access zones and CCTV feeds.</p>
+            <div id="loginError" class="login-error" role="alert"></div>
+            <form id="hierLoginForm" style="display:flex;flex-direction:column;gap:14px;">
+              <div class="field">
+                <label for="loginUsername">Username</label>
+                <input id="loginUsername" class="hier-input" type="text" placeholder="admin" required autocomplete="username" />
+              </div>
+              <div class="field">
+                <label for="loginPassword">Password</label>
+                <div class="login-pw-wrap">
+                  <input id="loginPassword" class="hier-input" type="password" placeholder="Enter password" required autocomplete="current-password" />
+                  <button type="button" class="login-pw-toggle" id="toggleLoginPwBtn">Show</button>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary" id="loginSubmitBtn" style="width:100%;justify-content:center;padding:11px;">Sign In</button>
+            </form>
+            <div style="margin-top:16px;font-size:0.75rem;color:var(--text-muted);text-align:center;">
+              Default demo login: <code>admin</code> / <code>saafai123</code>
+            </div>
+          </div>
+        </div>
+      `;
+
+      $("toggleLoginPwBtn").addEventListener("click", () => {
+        const pw = $("loginPassword");
+        const isPw = pw.type === "password";
+        pw.type = isPw ? "text" : "password";
+        $("toggleLoginPwBtn").textContent = isPw ? "Hide" : "Show";
+      });
+
+      $("hierLoginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errBox = $("loginError");
+        const btn = $("loginSubmitBtn");
+        errBox.className = "login-error";
+        const username = $("loginUsername").value.trim();
+        const password = $("loginPassword").value;
+        if (!username || !password) {
+          errBox.textContent = "Please enter both username and password.";
+          errBox.className = "login-error show";
+          return;
+        }
+        setBtnLoading(btn, true, "Signing in...");
+        try {
+          const res = await fetch("/api/v1/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Invalid credentials.");
+          localStorage.setItem(AUTH_KEY, JSON.stringify({ username: data.user?.username || username, token: data.token }));
+          showToast("Welcome back!", "success");
+          hierNavigate("/companies");
+        } catch (err) {
+          errBox.textContent = err.message || "Sign in failed.";
+          errBox.className = "login-error show";
+          setBtnLoading(btn, false);
+        }
+      });
+    }
+
+    async function fetchCompaniesList() {
+      try {
+        const res = await fetch("/api/v1/companies");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return data.companies || MOCK_COMPANIES;
+      } catch (_) {
+        // TODO: connect to backend endpoint /api/v1/companies
+        return MOCK_COMPANIES;
+      }
+    }
+
+    async function renderCompaniesView() {
+      const app = $("hierApp");
+      app.innerHTML = `<div class="hier-shell"><div class="hier-skeleton" style="height:140px;"></div></div>`;
+      hierState.companies = await fetchCompaniesList();
+      renderSidebarTree({ view: "companies" });
+
+      const totalCompanies = hierState.companies.length;
+      const totalPlatforms = hierState.companies.reduce((s, c) => s + Number(c.platform_count || 0), 0);
+      const totalCameras = hierState.companies.reduce((s, c) => s + Number(c.camera_count || 0), 0);
+      const usePug = getUsePugArchAI();
+
+      app.innerHTML = `
+        <div class="hier-shell">
+          <div class="hier-head">
+            <div>
+              <h1 class="hier-title">Select Company</h1>
+              <p class="hier-sub">Choose a station or zone to inspect platforms and timestamped CCTV captures.</p>
+            </div>
+            <div class="hier-search-row">
+              <input id="companySearchInput" class="hier-input" type="search" placeholder="Search company or code..." style="min-width:220px;" />
+              <button type="button" class="btn btn-primary" id="openAddCompanyBtn">+ Add Company</button>
+            </div>
+          </div>
+          <div class="hier-kpi-grid" role="region" aria-label="Network summary">
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Companies</span>
+                <span class="hier-kpi-value">${totalCompanies}</span>
+                <span class="hier-kpi-sub">Active zones &amp; stations</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon slate"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Platforms</span>
+                <span class="hier-kpi-value">${totalPlatforms}</span>
+                <span class="hier-kpi-sub">Across all zones</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Cameras</span>
+                <span class="hier-kpi-value">${totalCameras}</span>
+                <span class="hier-kpi-sub">Configured CCTV units</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card is-model-card ${usePug ? "pugarch" : "gemini"}">
+              <span class="hier-kpi-icon ${usePug ? "green" : "indigo"}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">AI Scoring Model</span>
+                <span class="hier-kpi-value ${usePug ? "green" : "indigo"}" id="kpiActiveModel" style="font-size:1.05rem;">${usePug ? "PugArch AI" : "Gemini 2.5 Flash"}</span>
+                <span class="hier-kpi-sub">Toggle in header</span>
+              </div>
+            </div>
+          </div>
+          <div class="hier-section-head">
+            <span class="hier-section-title">Active Zones &amp; Stations <span class="hier-section-count" id="companiesVisibleCount">${totalCompanies}</span></span>
+          </div>
+          <div class="hier-grid" id="companiesGrid"></div>
+        </div>
+      `;
+
+      const maxCams = Math.max(1, ...hierState.companies.map((c) => Number(c.camera_count || 0)));
+      const getZoneInitials = (c) => {
+        const words = String(c.name || c.code || "Z").trim().split(/\s+/);
+        if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+        return words[0].slice(0, 2).toUpperCase();
+      };
+
+      const paint = (query = "") => {
+        const q = query.trim().toLowerCase();
+        const filtered = hierState.companies.filter((c) =>
+          !q ||
+          (c.name || "").toLowerCase().includes(q) ||
+          (c.code || "").toLowerCase().includes(q) ||
+          (c.location || "").toLowerCase().includes(q)
+        );
+        const cntEl = $("companiesVisibleCount");
+        if (cntEl) cntEl.textContent = String(filtered.length);
+        const grid = $("companiesGrid");
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="hier-empty">No companies match "${escapeHtml(query)}".</div>`;
+          return;
+        }
+        grid.innerHTML = filtered.map((c) => {
+          const camPct = Math.max(10, Math.round((Number(c.camera_count || 0) / maxCams) * 100));
+          return `
+          <div class="hier-card" role="button" tabindex="0" onclick="hierNavigate('/companies/${encodeURIComponent(c.id)}/platforms')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();hierNavigate('/companies/${encodeURIComponent(c.id)}/platforms')}">
+            <div class="hier-card-top">
+              <div class="hier-card-ident">
+                <span class="hier-zone-avatar" aria-hidden="true">${escapeHtml(getZoneInitials(c))}</span>
+                <div class="hier-card-meta">
+                  <h2 class="hier-card-title" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h2>
+                  <div class="hier-card-loc" title="${escapeHtml(c.location || "Configured Zone")}">${escapeHtml(c.location || "Configured Zone")}</div>
+                </div>
+              </div>
+              <span class="hier-code-pill" title="${escapeHtml(c.code || c.id.toUpperCase())}">${escapeHtml(c.code || c.id.toUpperCase())}</span>
+            </div>
+            <div class="hier-cap-wrap">
+              <div class="hier-cap-track" aria-hidden="true"><div class="hier-cap-fill" style="width:${camPct}%;"></div></div>
+              <div class="hier-stat-row">
+                <div style="display:flex;gap:14px;">
+                  <span><strong>${c.platform_count ?? 0}</strong> Platforms</span>
+                  <span><strong>${c.camera_count ?? 0}</strong> Cameras</span>
+                </div>
+                <div class="hier-card-actions">
+                  <button type="button" class="hier-ghost-edit" onclick="event.stopPropagation();openEditCompanyModal('${escapeHtml(c.id)}')">Edit</button>
+                  <span class="hier-card-arrow" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        }).join("");
+      };
+      paint();
+      $("companySearchInput").addEventListener("input", (e) => paint(e.target.value));
+      $("openAddCompanyBtn").addEventListener("click", () => {
+        $("editCompanyId").value = "";
+        $("addCompanyTitle").textContent = "Add Company / Zone";
+        $("saveCompanyBtn").textContent = "Add Company";
+        $("addCompanyForm").reset();
+        openModal("addCompanyModal");
+      });
+    }
+
+    function openEditCompanyModal(companyId) {
+      const c = hierState.companies.find((x) => x.id === companyId);
+      if (!c) return;
+      $("editCompanyId").value = c.id;
+      $("addCompanyTitle").textContent = "Edit Company / Zone";
+      $("saveCompanyBtn").textContent = "Save Changes";
+      $("newCompanyName").value = c.name || "";
+      $("newCompanyCode").value = c.code || "";
+      $("newCompanyLocation").value = c.location || "";
+      openModal("addCompanyModal");
+    }
+
+    async function renderPlatformsView(companyId) {
+      const app = $("hierApp");
+      app.innerHTML = `<div class="hier-shell"><div class="hier-skeleton" style="height:140px;"></div></div>`;
+      let company = { id: companyId, name: companyId.replace(/-/g, " ") };
+      let platforms = MOCK_PLATFORMS[companyId] || [{ id: "pf-1", name: "Platform 1", number: "1", camera_count: 2, status: "active" }];
+      try {
+        const res = await fetch(`/api/v1/companies/${encodeURIComponent(companyId)}/platforms`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.company) company = data.company;
+          if (Array.isArray(data.platforms)) platforms = data.platforms;
+        }
+      } catch (_) {
+        // TODO: connect to backend endpoint /api/v1/companies/:id/platforms
+      }
+      hierState.currentCompany = company;
+      hierState.platforms = platforms;
+      hierState.platformsByCompany[companyId] = platforms;
+      hierState.expandedCompanies.add(companyId);
+      renderSidebarTree({ view: "platforms", companyId });
+
+      const pfTotal = platforms.length;
+      const pfActive = platforms.filter((p) => (p.status || "active") === "active").length;
+      const pfAttn = platforms.filter((p) => p.status === "needs_attention" || p.status === "offline").length;
+      const pfCamTotal = platforms.reduce((s, p) => s + Number(p.camera_count || 0), 0);
+
+      app.innerHTML = `
+        <div class="hier-shell">
+          <nav class="hier-breadcrumb" aria-label="Breadcrumb">
+            <a href="/companies" onclick="event.preventDefault();hierNavigate('/companies')">Companies</a>
+            <span>/</span>
+            <span>${escapeHtml(company.name)}</span>
+          </nav>
+          <div class="hier-head">
+            <div>
+              <h1 class="hier-title">${escapeHtml(company.name)} — Platforms</h1>
+              <p class="hier-sub">Select a platform to view its CCTV cameras and filter captures by exact time.</p>
+            </div>
+            <div class="hier-search-row">
+              <button type="button" class="btn" onclick="hierNavigate('/companies')">← Back</button>
+              <button type="button" class="btn btn-primary" id="openAddPlatformsBtn">+ Add Platforms</button>
+            </div>
+          </div>
+          <div class="hier-kpi-grid" role="region" aria-label="Platform summary">
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon slate"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Platforms</span>
+                <span class="hier-kpi-value">${pfTotal}</span>
+                <span class="hier-kpi-sub">In ${escapeHtml(company.name)}</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Cameras</span>
+                <span class="hier-kpi-value">${pfCamTotal}</span>
+                <span class="hier-kpi-sub">Across all platforms</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Active</span>
+                <span class="hier-kpi-value green">${pfActive}</span>
+                <span class="hier-kpi-sub">Operating normally</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon ${pfAttn > 0 ? "amber" : "green"}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Needs Attention</span>
+                <span class="hier-kpi-value ${pfAttn > 0 ? "amber" : "green"}">${pfAttn}</span>
+                <span class="hier-kpi-sub">${pfAttn > 0 ? "Requires inspection" : "All clear"}</span>
+              </div>
+            </div>
+          </div>
+          <div class="hier-section-head">
+            <span class="hier-section-title">Configured Platforms <span class="hier-section-count">${pfTotal}</span></span>
+          </div>
+          <div class="hier-grid" id="platformsGrid"></div>
+        </div>
+      `;
+
+      const maxPfCams = Math.max(1, ...hierState.platforms.map((p) => Number(p.camera_count || 0)));
+      const paintPlatforms = () => {
+        const grid = $("platformsGrid");
+        if (!hierState.platforms.length) {
+          grid.innerHTML = `<div class="hier-empty">No platforms yet. Click <strong>+ Add Platforms</strong> to create one or generate multiple in bulk.</div>`;
+          return;
+        }
+        grid.innerHTML = hierState.platforms.map((p) => {
+          const rawStatus = String(p.status || "active");
+          const statusCls = rawStatus === "needs_attention" ? "needs_attention" : rawStatus === "offline" ? "critical" : "clean";
+          const avatarCls = rawStatus === "needs_attention" ? "warn" : rawStatus === "offline" ? "danger" : "pf";
+          const fillCls = rawStatus === "needs_attention" ? "amber" : "green";
+          const camPct = Math.max(14, Math.round((Number(p.camera_count ?? 2) / maxPfCams) * 100));
+          return `
+            <div class="hier-card status-${escapeHtml(rawStatus)}" role="button" tabindex="0" onclick="hierNavigate('/companies/${encodeURIComponent(company.id)}/platforms/${encodeURIComponent(p.id)}/cameras')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();hierNavigate('/companies/${encodeURIComponent(company.id)}/platforms/${encodeURIComponent(p.id)}/cameras')}">
+              <div class="hier-card-top">
+                <div class="hier-card-ident">
+                  <span class="hier-zone-avatar ${avatarCls}" aria-hidden="true">P${escapeHtml(p.number)}</span>
+                  <div class="hier-card-meta">
+                    <h2 class="hier-card-title" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</h2>
+                    <div class="hier-card-loc">Platform #${escapeHtml(p.number)}</div>
+                  </div>
+                </div>
+                <span class="hier-status-pill ${statusCls}">${escapeHtml(rawStatus.replace("_", " "))}</span>
+              </div>
+              <div class="hier-cap-wrap">
+                <div class="hier-cap-track" aria-hidden="true"><div class="hier-cap-fill ${fillCls}" style="width:${camPct}%;"></div></div>
+                <div class="hier-stat-row">
+                  <span><strong>${p.camera_count ?? 2}</strong> Active Cameras</span>
+                  <div class="hier-card-actions">
+                    <button type="button" class="hier-ghost-edit" onclick="event.stopPropagation();openEditPlatformModal('${escapeHtml(p.id)}')">Edit</button>
+                    <span class="hier-card-arrow" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      };
+      paintPlatforms();
+
+      $("openAddPlatformsBtn").addEventListener("click", () => {
+        $("editPlatformId").value = "";
+        $("addPlatformTitle").textContent = "Add Platforms";
+        $("savePlatformBtn").textContent = "Add Platforms";
+        $("pfModeTabs").style.display = "";
+        $("editPfStatusWrap").style.display = "none";
+        $("addPlatformForm").reset();
+        setPfAddMode("single");
+        openModal("addPlatformModal");
+      });
+    }
+
+    function openEditPlatformModal(platformId) {
+      const p = hierState.platforms.find((x) => x.id === platformId);
+      if (!p) return;
+      $("editPlatformId").value = p.id;
+      $("addPlatformTitle").textContent = "Edit Platform";
+      $("savePlatformBtn").textContent = "Save Changes";
+      $("pfModeTabs").style.display = "none";
+      $("editPfStatusWrap").style.display = "";
+      setPfAddMode("single");
+      $("newPfNumber").value = p.number || "";
+      $("newPfName").value = p.name || "";
+      $("editPfStatus").value = p.status || "active";
+      openModal("addPlatformModal");
+    }
+
+    function setPfAddMode(mode) {
+      hierState.pfAddMode = mode === "bulk" ? "bulk" : "single";
+      const isBulk = hierState.pfAddMode === "bulk";
+      $("pfModeSingleBtn").classList.toggle("active", !isBulk);
+      $("pfModeBulkBtn").classList.toggle("active", isBulk);
+      $("pfSingleFields").style.display = isBulk ? "none" : "";
+      $("pfBulkFields").style.display = isBulk ? "" : "none";
+    }
+    $("pfModeSingleBtn").addEventListener("click", () => setPfAddMode("single"));
+    $("pfModeBulkBtn").addEventListener("click", () => setPfAddMode("bulk"));
+
+    $("addCompanyForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const editId = $("editCompanyId").value.trim();
+      const name = $("newCompanyName").value.trim();
+      const code = $("newCompanyCode").value.trim();
+      const location = $("newCompanyLocation").value.trim();
+      if (!name) return;
+      const btn = $("saveCompanyBtn");
+      setBtnLoading(btn, true, editId ? "Saving..." : "Adding...");
+      try {
+        const res = await fetch(editId ? `/api/v1/companies/${encodeURIComponent(editId)}` : "/api/v1/companies", {
+          method: editId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, code, location }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Failed to save company.");
+        closeModal("addCompanyModal");
+        showToast(editId ? `Company "${name}" updated` : `Company "${name}" added`, "success");
+        await renderCompaniesView();
+      } catch (err) {
+        showToast(err.message || "Could not save company", "error");
+      } finally {
+        setBtnLoading(btn, false);
+      }
+    });
+
+    $("addPlatformForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const comp = hierState.currentCompany;
+      if (!comp) return;
+      const editPfId = $("editPlatformId").value.trim();
+      const btn = $("savePlatformBtn");
+
+      if (editPfId) {
+        const number = $("newPfNumber").value.trim();
+        const name = $("newPfName").value.trim() || `Platform ${number}`;
+        const status = $("editPfStatus").value;
+        if (!number) {
+          showToast("Please enter a platform number.", "error");
+          return;
+        }
+        setBtnLoading(btn, true, "Saving...");
+        try {
+          const res = await fetch(`/api/v1/companies/${encodeURIComponent(comp.id)}/platforms/${encodeURIComponent(editPfId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ number, name, status }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.detail || "Failed to update platform.");
+          closeModal("addPlatformModal");
+          showToast(`Platform "${name}" updated`, "success");
+          await renderPlatformsView(comp.id);
+        } catch (err) {
+          showToast(err.message || "Could not update platform", "error");
+        } finally {
+          setBtnLoading(btn, false);
+        }
+        return;
+      }
+
+      const isBulk = hierState.pfAddMode === "bulk";
+      const body = isBulk
+        ? { count: Math.max(1, Math.min(50, parseInt($("newPfCount").value, 10) || 1)) }
+        : { number: $("newPfNumber").value.trim(), name: $("newPfName").value.trim() || undefined };
+      if (!isBulk && !body.number) {
+        showToast("Please enter a platform number.", "error");
+        return;
+      }
+      setBtnLoading(btn, true, "Adding...");
+      try {
+        const res = await fetch(`/api/v1/companies/${encodeURIComponent(comp.id)}/platforms`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Failed to add platforms.");
+        closeModal("addPlatformModal");
+        showToast(`Added ${(data.added || []).length || 1} platform(s)`, "success");
+        await renderPlatformsView(comp.id);
+      } catch (err) {
+        showToast(err.message || "Could not add platforms", "error");
+      } finally {
+        setBtnLoading(btn, false);
+      }
+    });
+
+    async function renderCamerasView(companyId, platformId) {
+      const app = $("hierApp");
+      const params = new URLSearchParams(window.location.search);
+      const qDate = params.get("date") || "";
+      const qTime = params.get("time") || "";
+      const qCamera = params.get("camera") || "";
+
+      const companyName = (hierState.currentCompany && hierState.currentCompany.id === companyId)
+        ? hierState.currentCompany.name
+        : companyId.replace(/-/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
+      const pfName = platformId.replace(/^pf-/i, "Platform ");
+
+      app.innerHTML = `
+        <div class="hier-shell">
+          <nav class="hier-breadcrumb" aria-label="Breadcrumb">
+            <a href="/companies" onclick="event.preventDefault();hierNavigate('/companies')">Companies</a>
+            <span>/</span>
+            <a href="/companies/${encodeURIComponent(companyId)}/platforms" onclick="event.preventDefault();hierNavigate('/companies/${encodeURIComponent(companyId)}/platforms')">${escapeHtml(companyName)}</a>
+            <span>/</span>
+            <span>${escapeHtml(pfName)}</span>
+          </nav>
+
+          <div class="hier-head">
+            <div>
+              <h1 class="hier-title">${escapeHtml(pfName)} — CCTV Captures</h1>
+              <p class="hier-sub">Filter platform camera snapshots by exact date and time.</p>
+            </div>
+            <div class="hier-search-row">
+              <span id="hierActiveModelBadge" class="hier-model-badge"></span>
+              <button type="button" class="btn" onclick="hierNavigate('/companies/${encodeURIComponent(companyId)}/platforms')">← Back</button>
+            </div>
+          </div>
+
+          <div class="hier-kpi-grid" id="hierCamKpis" role="region" aria-label="Platform capture summary">
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Cameras</span>
+                <span class="hier-kpi-value" id="kpiCamCount">—</span>
+                <span class="hier-kpi-sub">On ${escapeHtml(pfName)}</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon slate"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Captures</span>
+                <span class="hier-kpi-value" id="kpiFrameCount">—</span>
+                <span class="hier-kpi-sub">Matching filter</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Avg. Score</span>
+                <span class="hier-kpi-value green" id="kpiAvgScore">—</span>
+                <span class="hier-kpi-sub">Cleanliness / 10</span>
+              </div>
+            </div>
+            <div class="hier-kpi-card">
+              <span class="hier-kpi-icon amber"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+              <div class="hier-kpi-body">
+                <span class="hier-kpi-label">Alerts</span>
+                <span class="hier-kpi-value" id="kpiAlertCount">—</span>
+                <span class="hier-kpi-sub">Needs attention</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hier-summary-strip">
+            <div style="font-size:0.88rem;color:var(--text-secondary);">
+              Configured CCTV Cameras: <strong id="hierCamCount" style="color:var(--text);">—</strong>
+            </div>
+            <div class="hier-chips" id="hierCamChips"></div>
+          </div>
+
+          <form id="hierFilterForm" class="hier-filter-bar">
+            <div class="hier-filter-grid">
+              <div class="hier-filter-group">
+                <label for="hierFilterDate">Date</label>
+                <input id="hierFilterDate" class="hier-input" type="date" value="${escapeHtml(qDate)}" />
+              </div>
+              <div class="hier-filter-group">
+                <label for="hierFilterTime">Time</label>
+                <select id="hierFilterTime" class="hier-input">
+                  <option value="">All Times</option>
+                </select>
+              </div>
+              <div class="hier-filter-group">
+                <label for="hierFilterCamera">Camera</label>
+                <select id="hierFilterCamera" class="hier-input">
+                  <option value="">All Cameras</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="submit" class="btn btn-primary" style="flex:1;justify-content:center;">Apply Filter</button>
+                <button type="button" class="btn" id="hierResetFilterBtn">Reset</button>
+              </div>
+            </div>
+            <div id="hierPresetTimes" class="hier-chips"></div>
+          </form>
+
+          <div class="hier-img-grid" id="hierImgGrid">
+            <div class="hier-skeleton"></div>
+            <div class="hier-skeleton"></div>
+            <div class="hier-skeleton"></div>
+          </div>
+        </div>
+      `;
+      syncAiToggleUI();
+
+      // Ensure platform metadata is loaded (handles direct URL refresh)
+      if (!hierState.platforms.length || !hierState.currentCompany || hierState.currentCompany.id !== companyId) {
+        try {
+          const pRes = await fetch(`/api/v1/companies/${encodeURIComponent(companyId)}/platforms`);
+          if (pRes.ok) {
+            const pData = await pRes.json();
+            if (pData.company) hierState.currentCompany = pData.company;
+            if (Array.isArray(pData.platforms)) {
+              hierState.platforms = pData.platforms;
+              hierState.platformsByCompany[companyId] = pData.platforms;
+              renderSidebarTree({ view: "cameras", companyId, platformId });
+            }
+          }
+        } catch (_) {}
+      }
+
+      // Load real configured cameras for this company (unfiltered count)
+      let realCameraIds = [];
+      try {
+        const cRes = await fetch(`/api/v1/cameras?company_id=${encodeURIComponent(companyId)}`);
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          realCameraIds = (cData.cameras || [])
+            .filter((c) => c.is_active !== false)
+            .map((c) => c.camera_id)
+            .filter(Boolean);
+        }
+      } catch (_) {}
+
+      // Load real frames first; fall back to sample data if none exist for this zone/platform
+      const allMock = buildMockFramesForPlatform(companyId, platformId);
+      let frames = [];
+      let usingMock = false;
+      try {
+        const qs = new URLSearchParams({ limit: "100" });
+        qs.set("company_id", companyId);
+        if (qDate) qs.set("date", qDate);
+        if (qTime) qs.set("time", qTime);
+        if (qCamera) qs.set("camera_id", qCamera);
+        const res = await fetch(`/api/v1/frames?${qs.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          frames = data.frames || [];
+        }
+      } catch (_) {
+        // fallback below
+      }
+      if (!frames.length && realCameraIds.length === 0) {
+        usingMock = true;
+        if (qDate || qTime) {
+          frames = allMock.filter((f) => {
+            const cap = String(f.captured_at || "");
+            if (qDate && !cap.startsWith(qDate.replace(/-/g, ""))) return false;
+            if (qTime && !cap.includes(`_${qTime.replace(":", "")}`)) return false;
+            return true;
+          });
+        } else {
+          // TODO: connect to backend endpoint with platform-scoped cameras & frames
+          frames = allMock;
+        }
+      }
+      hierState.platformFrames = frames;
+
+      // Always compute camera count & chips from the FULL unfiltered camera list
+      const mockCameraIds = [...new Set(allMock.map((f) => f.camera_id).filter(Boolean))];
+      const uniqueCams = realCameraIds.length ? [...new Set(realCameraIds)] : mockCameraIds;
+      $("hierCamCount").textContent = `${uniqueCams.length} camera${uniqueCams.length === 1 ? "" : "s"}`;
+
+      const selectEl = $("hierFilterCamera");
+      selectEl.innerHTML = `<option value="">All Cameras</option>` + uniqueCams.map((cid) =>
+        `<option value="${escapeHtml(cid)}" ${cid === qCamera ? "selected" : ""}>${escapeHtml(cid)}</option>`
+      ).join("");
+      selectEl.addEventListener("change", () => {
+        applyHierFilter(companyId, platformId);
+      });
+
+      const chipsEl = $("hierCamChips");
+      chipsEl.innerHTML = [
+        `<button type="button" class="hier-chip ${!qCamera ? "active" : ""}" data-cam="">All Cameras</button>`,
+        ...uniqueCams.map((cid) => `<button type="button" class="hier-chip ${cid === qCamera ? "active" : ""}" data-cam="${escapeHtml(cid)}">${escapeHtml(cid)}</button>`),
+      ].join("");
+      chipsEl.querySelectorAll(".hier-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          $("hierFilterCamera").value = chip.dataset.cam || "";
+          applyHierFilter(companyId, platformId);
+        });
+      });
+
+      // Friendly time dropdown & quick chips (12-hour format, instant filter)
+      const formatFriendlyTime = (hhmm) => {
+        const m = String(hhmm || "").match(/^(\d{2}):(\d{2})$/);
+        if (!m) return hhmm;
+        const h = Number(m[1]);
+        const suffix = h >= 12 ? "PM" : "AM";
+        const h12 = h % 12 || 12;
+        return `${h12}:${m[2]} ${suffix}`;
+      };
+      const timeSource = usingMock ? allMock : frames;
+      const timesSet = new Set(timeSource.map((f) => {
+        const m = String(f.captured_at || "").match(/_(\d{2})(\d{2})/);
+        return m ? `${m[1]}:${m[2]}` : null;
+      }).filter(Boolean));
+      if (qTime) timesSet.add(qTime);
+      const times = [...timesSet].sort((a, b) => a.localeCompare(b));
+
+      const timeSelectEl = $("hierFilterTime");
+      timeSelectEl.innerHTML = `<option value="">All Times</option>` + times.map((t) =>
+        `<option value="${escapeHtml(t)}" ${t === qTime ? "selected" : ""}>${escapeHtml(formatFriendlyTime(t))}</option>`
+      ).join("");
+      timeSelectEl.addEventListener("change", () => {
+        applyHierFilter(companyId, platformId);
+      });
+
+      const presetEl = $("hierPresetTimes");
+      if (times.length) {
+        presetEl.innerHTML = `<span style="font-size:0.74rem;color:var(--text-muted);margin-right:2px;">Quick time:</span>` +
+          `<button type="button" class="hier-chip ${!qTime ? "active" : ""}" data-time="">All Times</button>` +
+          times.slice(0, 8).map((t) => `<button type="button" class="hier-chip ${t === qTime ? "active" : ""}" data-time="${escapeHtml(t)}">${escapeHtml(formatFriendlyTime(t))}</button>`).join("");
+        presetEl.querySelectorAll(".hier-chip").forEach((chip) => {
+          chip.addEventListener("click", () => {
+            $("hierFilterTime").value = chip.dataset.time || "";
+            applyHierFilter(companyId, platformId);
+          });
+        });
+      }
+
+      // Render filtered cards
+      const filtered = frames.filter((f) => {
+        if (qCamera && f.camera_id !== qCamera) return false;
+        return true;
+      });
+
+      // Populate platform KPI cards
+      if ($("kpiCamCount")) $("kpiCamCount").textContent = String(uniqueCams.length);
+      if ($("kpiFrameCount")) $("kpiFrameCount").textContent = String(filtered.length);
+      if ($("kpiAvgScore")) {
+        if (filtered.length) {
+          const avg10 = filtered.reduce((acc, f) => {
+            const raw = Number(f.cleanliness_score ?? 0);
+            return acc + (raw > 10 ? raw / 10 : raw);
+          }, 0) / filtered.length;
+          $("kpiAvgScore").textContent = `${avg10.toFixed(1)}/10`;
+          $("kpiAvgScore").className = `hier-kpi-value ${avg10 >= 7.5 ? "green" : avg10 >= 6 ? "amber" : "red"}`;
+        } else {
+          $("kpiAvgScore").textContent = "—";
+          $("kpiAvgScore").className = "hier-kpi-value";
+        }
+      }
+      if ($("kpiAlertCount")) {
+        const alertCount = filtered.filter((f) => f.status === "needs_attention" || f.status === "critical").length;
+        $("kpiAlertCount").textContent = String(alertCount);
+        $("kpiAlertCount").className = `hier-kpi-value ${alertCount > 0 ? "amber" : "green"}`;
+      }
+
+      const grid = $("hierImgGrid");
+      if (!filtered.length) {
+        const label = [qCamera, qDate, qTime].filter(Boolean).join(" ") || "selected filter";
+        grid.innerHTML = `<div class="hier-empty"><strong>No CCTV captures found for ${escapeHtml(label)}</strong><div style="margin-top:6px;font-size:0.82rem;">Try selecting a different time or click Reset to view all available frames.</div></div>`;
+      } else {
+        grid.innerHTML = filtered.map((f) => {
+          const isGem = isGeminiFrame(f);
+          const mLabel = frameModelLabel(f);
+          const tsText = f.display_time || formatCapturedDisplay(f.captured_at);
+          const score = Number(f.cleanliness_score ?? 0);
+          const score10 = (score > 10 ? score / 10 : score).toFixed(1);
+          const statusCls = f.status === "critical" ? "critical" : f.status === "needs_attention" ? "needs_attention" : "clean";
+          return `
+            <article class="hier-img-card">
+              <img class="hier-img-thumb" src="${escapeHtml(f.image_url)}" alt="${escapeHtml(f.camera_id)} capture" loading="lazy" onclick="openHierLightbox(${JSON.stringify(f).replace(/"/g, "&quot;")})" />
+              <div class="hier-img-body">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <strong style="font-size:0.88rem;">${escapeHtml(f.camera_name || f.camera_id)}</strong>
+                  <span class="hier-status-pill ${statusCls}">${score10}/10</span>
+                </div>
+                <div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(tsText)}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:6px;">
+                  <span class="hier-model-badge ${isGem ? "gemini" : "pugarch"}">Scored by ${escapeHtml(mLabel)}</span>
+                  <button type="button" class="btn btn-sm" onclick="hierRescoreFrame(${f.id}, ${Boolean(f.is_mock)}, this)">Re-score</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join("");
+      }
+
+      $("hierFilterForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        applyHierFilter(companyId, platformId);
+      });
+      $("hierResetFilterBtn").addEventListener("click", () => {
+        hierNavigate(`/companies/${encodeURIComponent(companyId)}/platforms/${encodeURIComponent(platformId)}/cameras`);
+      });
+    }
+
+    function applyHierFilter(companyId, platformId) {
+      const qs = new URLSearchParams();
+      const d = $("hierFilterDate").value;
+      const t = $("hierFilterTime").value;
+      const c = $("hierFilterCamera").value;
+      if (d) qs.set("date", d);
+      if (t) qs.set("time", t);
+      if (c) qs.set("camera", c);
+      const qStr = qs.toString();
+      hierNavigate(`/companies/${encodeURIComponent(companyId)}/platforms/${encodeURIComponent(platformId)}/cameras${qStr ? `?${qStr}` : ""}`);
+    }
+
+    function openHierLightbox(frame) {
+      const body = $("hierLightboxBody");
+      $("hierLightboxTitle").textContent = `${frame.camera_name || frame.camera_id} — ${frame.display_time || formatCapturedDisplay(frame.captured_at)}`;
+      const isGem = isGeminiFrame(frame);
+      const rawScore = Number(frame.cleanliness_score ?? 0);
+      const lbScore10 = (rawScore > 10 ? rawScore / 10 : rawScore).toFixed(1);
+      body.innerHTML = `
+        <img src="${escapeHtml(frame.image_url)}" alt="${escapeHtml(frame.camera_id)}" class="hier-lightbox-img" />
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <span class="hier-model-badge ${isGem ? "gemini" : "pugarch"}">Scored by ${escapeHtml(frameModelLabel(frame))}</span>
+          <strong style="font-size:0.9rem;">Cleanliness Score: ${escapeHtml(lbScore10)}/10</strong>
+        </div>
+      `;
+      openModal("hierLightboxModal");
+    }
+
+    async function hierRescoreFrame(frameId, isMock, btn) {
+      const provider = getActiveModelProvider();
+      const label = getActiveModelLabel();
+      setBtnLoading(btn, true, "Scoring...");
+      try {
+        if (isMock) {
+          // Simulated re-score for sample mock frame
+          const target = hierState.platformFrames.find((f) => f.id === frameId);
+          if (target) {
+            target.model_provider = provider;
+            target.model_label = label;
+            target.cleanliness_score = provider === "pugarch" ? 91 : 86;
+            target.status = target.cleanliness_score >= 75 ? "clean" : "needs_attention";
+          }
+          showToast(`Re-scored using ${label} (sample frame)`, "success");
+          const route = parseRoute(window.location.pathname);
+          if (route.view === "cameras") await renderCamerasView(route.companyId, route.platformId);
+          return;
+        }
+        const res = await fetch(`/api/v1/frames/${frameId}/reanalyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ modelProvider: provider }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Re-scoring failed.");
+        showToast(`Re-scored by ${label}`, "success");
+        const route = parseRoute(window.location.pathname);
+        if (route.view === "cameras") await renderCamerasView(route.companyId, route.platformId);
+      } catch (err) {
+        showToast(err.message || "Re-scoring failed.", "error");
+        setBtnLoading(btn, false);
+      }
+    }
+
+    window.addEventListener("popstate", renderCurrentRoute);
+    renderCurrentRoute();
   </script>
 </body>
 </html>

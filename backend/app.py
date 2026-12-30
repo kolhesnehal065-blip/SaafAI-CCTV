@@ -9,7 +9,7 @@ import uuid
 
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -112,6 +112,138 @@ class FrameUpdate(BaseModel):
 
 class BulkFrameIds(BaseModel):
     ids: list[int] = Field(..., min_length=1, max_length=1000)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=120)
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+class CompanyCreate(BaseModel):
+    id: Optional[str] = Field(default=None, max_length=64)
+    name: str = Field(..., min_length=1, max_length=120)
+    code: str = Field(default="", max_length=32)
+    location: str = Field(default="", max_length=120)
+
+
+class CompanyUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    code: Optional[str] = Field(default=None, max_length=32)
+    location: Optional[str] = Field(default=None, max_length=120)
+
+
+class PlatformCreate(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=80)
+    number: Optional[str] = Field(default=None, max_length=24)
+    count: Optional[int] = Field(default=None, ge=1, le=50)
+
+
+class PlatformUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    number: Optional[str] = Field(default=None, min_length=1, max_length=24)
+    status: Optional[str] = Field(default=None, pattern="^(active|needs_attention|offline)$")
+
+
+class ReanalyzeRequest(BaseModel):
+    modelProvider: Optional[str] = Field(default=None, max_length=64)
+    model_provider: Optional[str] = Field(default=None, max_length=64)
+
+
+# TODO: connect to backend database table for persistent multi-user auth, companies & platforms
+_COMPANIES_STORE: Dict[str, Dict[str, Any]] = {
+    "railway-mumbai": {
+        "id": "railway-mumbai",
+        "name": "Railway Mumbai",
+        "code": "CR-MUM",
+        "location": "CSMT, Mumbai, Maharashtra",
+    },
+    "railway-nagpur": {
+        "id": "railway-nagpur",
+        "name": "Railway Nagpur",
+        "code": "CR-NGP",
+        "location": "Nagpur Junction, Maharashtra",
+    },
+    "railway-pune": {
+        "id": "railway-pune",
+        "name": "Railway Pune",
+        "code": "CR-PNQ",
+        "location": "Pune Junction, Maharashtra",
+    },
+    "railway-delhi": {
+        "id": "railway-delhi",
+        "name": "Railway Delhi",
+        "code": "NR-DEL",
+        "location": "New Delhi Station, Delhi",
+    },
+    "railway-bengaluru": {
+        "id": "railway-bengaluru",
+        "name": "Railway Bengaluru",
+        "code": "SWR-BLR",
+        "location": "KSR Bengaluru City, Karnataka",
+    },
+    "railway-hyderabad": {
+        "id": "railway-hyderabad",
+        "name": "Railway Hyderabad",
+        "code": "SCR-HYD",
+        "location": "Secunderabad Junction, Telangana",
+    },
+}
+
+_PLATFORMS_STORE: Dict[str, list[Dict[str, Any]]] = {
+    "railway-mumbai": [
+        {"id": "pf-1", "name": "Platform 1 — Harbour Line", "number": "1", "camera_count": 3, "status": "active"},
+        {"id": "pf-2", "name": "Platform 2 — Southbound Local", "number": "2", "camera_count": 3, "status": "active"},
+        {"id": "pf-3", "name": "Platform 3 — Foot Over Bridge", "number": "3", "camera_count": 2, "status": "needs_attention"},
+        {"id": "pf-4", "name": "Platform 4 — Express Concourse", "number": "4", "camera_count": 2, "status": "active"},
+    ],
+    "railway-nagpur": [
+        {"id": "pf-1", "name": "Platform 1 — Main Line East", "number": "1", "camera_count": 3, "status": "active"},
+        {"id": "pf-2", "name": "Platform 2 — Waiting Hall", "number": "2", "camera_count": 2, "status": "needs_attention"},
+        {"id": "pf-3", "name": "Platform 3 — West Exit", "number": "3", "camera_count": 2, "status": "active"},
+    ],
+    "railway-pune": [
+        {"id": "pf-1", "name": "Platform 1 — Deccan Queen", "number": "1", "camera_count": 3, "status": "active"},
+        {"id": "pf-2", "name": "Platform 2 — Central FOB", "number": "2", "camera_count": 2, "status": "active"},
+        {"id": "pf-3", "name": "Platform 3 — East Booking Hall", "number": "3", "camera_count": 2, "status": "needs_attention"},
+    ],
+    "railway-delhi": [
+        {"id": "pf-1", "name": "Platform 1 — Rajdhani Express", "number": "1", "camera_count": 3, "status": "active"},
+        {"id": "pf-2", "name": "Platform 2 — Ajmeri Gate Entry", "number": "2", "camera_count": 3, "status": "needs_attention"},
+        {"id": "pf-3", "name": "Platform 3 — Metro Connector", "number": "3", "camera_count": 2, "status": "active"},
+        {"id": "pf-4", "name": "Platform 4 — Paharganj Exit", "number": "4", "camera_count": 2, "status": "active"},
+    ],
+    "railway-bengaluru": [
+        {"id": "pf-1", "name": "Platform 1 — Shatabdi Terminal", "number": "1", "camera_count": 3, "status": "active"},
+        {"id": "pf-2", "name": "Platform 2 — North Concourse", "number": "2", "camera_count": 2, "status": "active"},
+        {"id": "pf-3", "name": "Platform 3 — Subway Passage", "number": "3", "camera_count": 2, "status": "needs_attention"},
+    ],
+    "railway-hyderabad": [
+        {"id": "pf-1", "name": "Platform 1 — Main Departure", "number": "1", "camera_count": 3, "status": "active"},
+        {"id": "pf-2", "name": "Platform 2 — Food Court Wing", "number": "2", "camera_count": 2, "status": "needs_attention"},
+        {"id": "pf-3", "name": "Platform 3 — MMTS Link", "number": "3", "camera_count": 2, "status": "active"},
+    ],
+}
+
+
+def _slugify(text: str) -> str:
+    return "".join(ch.lower() if ch.isalnum() else "-" for ch in text).strip("-") or "item"
+
+
+def _ensure_company_entry(company_id: str) -> Dict[str, Any]:
+    cid = company_id.strip()
+    if cid not in _COMPANIES_STORE:
+        _COMPANIES_STORE[cid] = {
+            "id": cid,
+            "name": cid.replace("-", " ").title(),
+            "code": cid[:8].upper(),
+            "location": "Configured Zone",
+        }
+    if cid not in _PLATFORMS_STORE:
+        _PLATFORMS_STORE[cid] = [
+            {"id": "pf-1", "name": "Platform 1", "number": "1", "camera_count": 2, "status": "active"},
+            {"id": "pf-2", "name": "Platform 2", "number": "2", "camera_count": 2, "status": "active"},
+        ]
+    return _COMPANIES_STORE[cid]
 
 
 def _serialize_camera(cam: Dict[str, Any]) -> Dict[str, Any]:
@@ -329,6 +461,157 @@ async def api_camera_live_stream(cam_db_id: int):
     )
 
 
+@app.post("/api/v1/auth/login")
+def api_login(payload: LoginRequest):
+    expected_user = os.getenv("SAAFAI_ADMIN_USER", "admin").strip()
+    expected_pass = os.getenv("SAAFAI_ADMIN_PASS", "saafai123").strip()
+    user_ok = secrets.compare_digest(payload.username.strip(), expected_user)
+    pass_ok = secrets.compare_digest(payload.password, expected_pass)
+    if not (user_ok and pass_ok):
+        raise HTTPException(status_code=401, detail="Invalid username or password.")
+    return {
+        "authenticated": True,
+        "user": {"username": expected_user, "role": "admin"},
+        "token": secrets.token_urlsafe(24),
+    }
+
+
+@app.get("/api/v1/companies")
+def api_list_companies():
+    try:
+        cams = list_cameras()
+    except Exception:
+        cams = []
+    cam_counts: Dict[str, int] = {}
+    for c in cams:
+        cid = str(c.get("company_id") or "").strip()
+        if cid:
+            _ensure_company_entry(cid)
+            cam_counts[cid] = cam_counts.get(cid, 0) + 1
+
+    items = []
+    for cid, meta in _COMPANIES_STORE.items():
+        platforms = _PLATFORMS_STORE.get(cid, [])
+        sample_cam_total = sum(int(p.get("camera_count", 0)) for p in platforms)
+        real_cams = cam_counts.get(cid, 0)
+        items.append({
+            **meta,
+            "platform_count": len(platforms),
+            "camera_count": real_cams if real_cams > 0 else sample_cam_total,
+        })
+    return {"companies": items}
+
+
+@app.post("/api/v1/companies")
+def api_create_company(payload: CompanyCreate):
+    cid = (payload.id or _slugify(payload.name)).strip()
+    if cid in _COMPANIES_STORE:
+        raise HTTPException(status_code=409, detail=f'Company "{cid}" already exists.')
+    entry = {
+        "id": cid,
+        "name": payload.name.strip(),
+        "code": payload.code.strip() or cid[:8].upper(),
+        "location": payload.location.strip() or "New Zone",
+    }
+    _COMPANIES_STORE[cid] = entry
+    _PLATFORMS_STORE[cid] = [
+        {"id": "pf-1", "name": "Platform 1", "number": "1", "camera_count": 0, "status": "active"},
+    ]
+    return {**entry, "platform_count": 1, "camera_count": 0}
+
+
+@app.patch("/api/v1/companies/{company_id}")
+def api_update_company(company_id: str, payload: CompanyUpdate):
+    _ensure_company_entry(company_id)
+    entry = _COMPANIES_STORE[company_id]
+    if payload.name is not None:
+        entry["name"] = payload.name.strip()
+    if payload.code is not None:
+        entry["code"] = payload.code.strip()
+    if payload.location is not None:
+        entry["location"] = payload.location.strip()
+    platforms = _PLATFORMS_STORE.get(company_id, [])
+    return {
+        **entry,
+        "platform_count": len(platforms),
+        "camera_count": sum(int(p.get("camera_count", 0)) for p in platforms),
+    }
+
+
+@app.get("/api/v1/companies/{company_id}/platforms")
+def api_list_platforms(company_id: str):
+    _ensure_company_entry(company_id)
+    platforms = _PLATFORMS_STORE.get(company_id, [])
+    try:
+        real_cams = [c for c in list_cameras(company_id=company_id) if c.get("is_active", True)]
+    except Exception:
+        real_cams = []
+    if real_cams:
+        out_platforms = [
+            {**p, "camera_count": len(real_cams)}
+            for p in platforms
+        ]
+    else:
+        out_platforms = platforms
+    return {
+        "company": _COMPANIES_STORE[company_id],
+        "platforms": out_platforms,
+    }
+
+
+@app.post("/api/v1/companies/{company_id}/platforms")
+def api_create_platforms(company_id: str, payload: PlatformCreate):
+    _ensure_company_entry(company_id)
+    existing = _PLATFORMS_STORE.setdefault(company_id, [])
+    added = []
+    if payload.count and payload.count >= 1:
+        start_num = len(existing) + 1
+        for i in range(payload.count):
+            num = str(start_num + i)
+            pf = {
+                "id": f"pf-{num}",
+                "name": f"Platform {num}",
+                "number": num,
+                "camera_count": 2,
+                "status": "active",
+            }
+            if not any(p["id"] == pf["id"] for p in existing):
+                existing.append(pf)
+                added.append(pf)
+    else:
+        num = (payload.number or str(len(existing) + 1)).strip()
+        name = (payload.name or f"Platform {num}").strip()
+        pf_id = f"pf-{_slugify(num)}"
+        if any(p["id"] == pf_id for p in existing):
+            pf_id = f"pf-{_slugify(num)}-{uuid.uuid4().hex[:4]}"
+        pf = {
+            "id": pf_id,
+            "name": name,
+            "number": num,
+            "camera_count": 2,
+            "status": "active",
+        }
+        existing.append(pf)
+        added.append(pf)
+    return {"added": added, "platforms": existing}
+
+
+@app.patch("/api/v1/companies/{company_id}/platforms/{platform_id}")
+def api_update_platform(company_id: str, platform_id: str, payload: PlatformUpdate):
+    _ensure_company_entry(company_id)
+    platforms = _PLATFORMS_STORE.get(company_id, [])
+    target = next((p for p in platforms if p["id"] == platform_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Platform not found.")
+    if payload.number is not None:
+        target["number"] = payload.number.strip()
+    if payload.name is not None:
+        target["name"] = payload.name.strip()
+    if payload.status is not None:
+        target["status"] = payload.status
+    return target
+
+
 # --- Frame Ingestion & Analysis (Cloudinary-only) ---
 
 @app.post("/api/v1/frames/analyze")
@@ -336,6 +619,8 @@ async def analyze_uploaded_frame(
     camera_id: str = Form(...),
     captured_at: str = Form(...),
     company_id: str = Form(default="default"),
+    model_provider: Optional[str] = Form(default=None),
+    modelProvider: Optional[str] = Form(default=None),
     image: UploadFile = File(...),
 ):
     if not is_cloudinary_configured():
@@ -359,6 +644,7 @@ async def analyze_uploaded_frame(
         camera_id,
     )
 
+    chosen_provider = (modelProvider or model_provider or "pugarch").strip()
     mime_type = image.content_type or "image/jpeg"
     analysis = await asyncio.to_thread(
         analyze_frame,
@@ -367,6 +653,7 @@ async def analyze_uploaded_frame(
         mime_type,
         False,
         upload_res["secure_url"],
+        chosen_provider,
     )
 
     received_at = datetime.now(timezone.utc).isoformat()
@@ -409,16 +696,36 @@ def get_frames(
     company_id: Optional[str] = Query(default=None),
     camera_id: Optional[str] = Query(default=None),
     status: Optional[str] = Query(default=None),
+    date: Optional[str] = Query(default=None),
+    time: Optional[str] = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
 ):
-    return {
-        "frames": list_frames(
-            company_id=company_id,
-            camera_id=camera_id,
-            status=status,
-            limit=limit,
-        )
-    }
+    frames = list_frames(
+        company_id=company_id,
+        camera_id=camera_id,
+        status=status,
+        limit=limit,
+    )
+    if date:
+        date_compact = date.replace("-", "")
+        frames = [
+            f for f in frames
+            if str(f.get("captured_at") or "").startswith(date_compact)
+            or str(f.get("received_at") or "").startswith(date)
+        ]
+    if time:
+        hhmm = time.replace(":", "")[:4]
+        filtered = []
+        for f in frames:
+            cap = str(f.get("captured_at") or "")
+            rec = str(f.get("received_at") or "")
+            # captured_at format: YYYYMMDD_HHMMSS
+            if "_" in cap and cap.split("_", 1)[1][:4] == hhmm:
+                filtered.append(f)
+            elif "T" in rec and rec.split("T", 1)[1].replace(":", "")[:4] == hhmm:
+                filtered.append(f)
+        frames = filtered
+    return {"frames": frames}
 
 
 @app.get("/api/v1/frames/{frame_id}")
@@ -445,13 +752,19 @@ def api_update_frame(frame_id: int, payload: FrameUpdate):
 
 
 @app.post("/api/v1/frames/{frame_id}/reanalyze")
-async def api_reanalyze_frame(frame_id: int):
+async def api_reanalyze_frame(frame_id: int, payload: Optional[ReanalyzeRequest] = None):
     existing = get_frame(frame_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Frame not found")
     image_url = str(existing.get("image_url") or "").strip()
     if not image_url.startswith(("https://", "http://")):
         raise HTTPException(status_code=400, detail="Frame does not have a valid image URL.")
+
+    chosen_provider = (
+        (payload.modelProvider if payload else None)
+        or (payload.model_provider if payload else None)
+        or "pugarch"
+    ).strip()
 
     import requests
 
@@ -476,6 +789,7 @@ async def api_reanalyze_frame(frame_id: int):
             mime_type,
             True,
             image_url,
+            chosen_provider,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
@@ -570,8 +884,20 @@ def stats(company_id: Optional[str] = Query(default=None)):
     return get_stats(company_id=company_id)
 
 
+@app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+def favicon():
+    logo = STATIC_DIR / "assets" / "saafai-logo.jpg"
+    if logo.exists():
+        return FileResponse(str(logo), media_type="image/jpeg")
+    return HTMLResponse(status_code=204)
+
+
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
-def dashboard():
+@app.api_route("/login", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@app.api_route("/companies", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@app.api_route("/companies/{company_id}/platforms", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@app.api_route("/companies/{company_id}/platforms/{platform_id}/cameras", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def dashboard(company_id: Optional[str] = None, platform_id: Optional[str] = None):
     if STATIC_INDEX.exists():
         return HTMLResponse(content=STATIC_INDEX.read_text(encoding="utf-8"))
     return HTMLResponse("<h1>SaafAI CCTV UI not found.</h1>", status_code=500)

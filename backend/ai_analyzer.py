@@ -960,11 +960,47 @@ def analyze_frame(
     mime_type: str = "image/jpeg",
     require_real_ai: bool = False,
     image_url: Optional[str] = None,
+    model_provider: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Analyze a CCTV image using saafai-platform (default), Pugarch C-Score, Gemini Vision, or mock."""
+    """Analyze a CCTV image using explicit model_provider ('pugarch' | 'gemini-2.5-flash') or AI_MODE env."""
+    provider = (model_provider or "").strip().lower()
     ai_mode = os.getenv("AI_MODE", "saafai").strip().lower()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
+    # Explicit per-request model toggle routing (never cross-calls providers)
+    if provider in ("gemini-2.5-flash", "gemini", "gemini_vision"):
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
+        result = _gemini_analyze(image_bytes, mime_type, api_key, "gemini-2.5-flash")
+        result["model_provider"] = "gemini-2.5-flash"
+        result["model_label"] = "Gemini 2.5 Flash"
+        return result
+
+    if provider in ("pugarch", "pugarch_c_score", "pugarch-ai"):
+        try:
+            result = _pugarch_analyze(
+                image_bytes,
+                camera_id,
+                mime_type=mime_type,
+                image_url=image_url,
+            )
+            result["model_provider"] = "pugarch"
+            result["model_label"] = "PugArch AI"
+            return result
+        except Exception as exc:
+            if require_real_ai:
+                raise RuntimeError(f"PugArch AI scoring failed: {exc}") from exc
+            if os.getenv("ALLOW_MOCK_FALLBACK", "false").strip().lower() == "true":
+                mock = _mock_analyze(
+                    image_bytes,
+                    camera_id,
+                    fallback_reason=f"PugArch AI error: {exc}",
+                )
+                mock["model_provider"] = "pugarch"
+                mock["model_label"] = "PugArch AI"
+                return mock
+            raise
 
     if ai_mode == "mock" and not require_real_ai:
         return _mock_analyze(image_bytes, camera_id)
@@ -979,7 +1015,10 @@ def analyze_frame(
                 fallback_reason="GEMINI_API_KEY not set; using mock demo analyzer.",
             )
         try:
-            return _gemini_analyze(image_bytes, mime_type, api_key, model_name)
+            result = _gemini_analyze(image_bytes, mime_type, api_key, model_name)
+            result["model_provider"] = "gemini-2.5-flash"
+            result["model_label"] = "Gemini 2.5 Flash"
+            return result
         except Exception as exc:
             if not require_real_ai and os.getenv("ALLOW_MOCK_FALLBACK", "false").strip().lower() == "true":
                 return _mock_analyze(image_bytes, camera_id, fallback_reason=f"Gemini error: {exc}")
@@ -987,12 +1026,15 @@ def analyze_frame(
 
     if ai_mode in ("pugarch", "pugarch_c_score"):
         try:
-            return _pugarch_analyze(
+            result = _pugarch_analyze(
                 image_bytes,
                 camera_id,
                 mime_type=mime_type,
                 image_url=image_url,
             )
+            result["model_provider"] = "pugarch"
+            result["model_label"] = "PugArch AI"
+            return result
         except Exception as exc:
             if require_real_ai:
                 raise RuntimeError(f"Pugarch C-Score failed: {exc}") from exc
