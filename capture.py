@@ -9,7 +9,7 @@ Frames are captured in memory and uploaded directly to the SaafAI backend
 
 Usage:
     set SAAFAI_URL=https://saafai-cctv.onrender.com
-    set SAAFAI_AGENT_KEY=your_secret_agent_key
+    set SAAFAI_AGENT_KEY=saafai-office-agent-2026
     python capture.py
 """
 

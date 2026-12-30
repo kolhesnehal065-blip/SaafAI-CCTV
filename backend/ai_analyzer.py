@@ -3,9 +3,7 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
-DEFAULT_PUGARCH_SCORING_URL = (
-    "https://pugarch-c-score-776087882401.europe-west1.run.app/predict"
-)
+
 DEFAULT_SAAFAI_PUBLIC_URL = (
     "https://saafai-platform-m5w27fp7iq-uc.a.run.app/analyze-public"
 )
