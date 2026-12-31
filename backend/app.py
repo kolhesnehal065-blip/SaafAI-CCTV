@@ -647,7 +647,8 @@ async def analyze_uploaded_frame(
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Cloudinary upload failed: {exc}")
 
-    chosen_provider = (modelProvider or model_provider or "pugarch").strip()
+    raw_provider = (modelProvider or model_provider or "").strip()
+    chosen_provider = raw_provider or None
     mime_type = image.content_type or "image/jpeg"
     try:
         analysis = await asyncio.to_thread(
@@ -660,7 +661,7 @@ async def analyze_uploaded_frame(
             chosen_provider,
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"AI scoring failed ({chosen_provider}): {exc}")
+        raise HTTPException(status_code=502, detail=f"AI scoring failed ({chosen_provider or 'default'}): {exc}")
 
     received_at = datetime.now(timezone.utc).isoformat()
     record = {
@@ -769,11 +770,12 @@ async def api_reanalyze_frame(frame_id: int, payload: Optional[ReanalyzeRequest]
     if not image_url.startswith(("https://", "http://")):
         raise HTTPException(status_code=400, detail="Frame does not have a valid image URL.")
 
-    chosen_provider = (
+    raw_provider = (
         (payload.modelProvider if payload else None)
         or (payload.model_provider if payload else None)
-        or "pugarch"
+        or ""
     ).strip()
+    chosen_provider = raw_provider or None
 
     import requests
 

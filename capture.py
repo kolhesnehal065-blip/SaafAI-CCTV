@@ -149,7 +149,7 @@ def upload_frame(
     camera_id: str,
     captured_at: str,
     jpeg_bytes: bytes,
-) -> Dict[str, Any]:
+) -> Dict[str, Any]: 
     filename = f"{camera_id}_{captured_at}.jpg"
     res = requests.post(
         f"{base_url}/api/v1/frames/analyze",
