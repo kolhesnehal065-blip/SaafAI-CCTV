@@ -7455,20 +7455,37 @@
       tree.innerHTML = html;
     }
 
-    function formatCapturedDisplay(cap) {
+    function formatCapturedDisplay(cap, isMock = false) {
       const s = String(cap || "").trim();
       const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       let m = s.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})?/);
+      let isUtcCompact = Boolean(m);
       if (!m) m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
       if (!m) return s;
-      const year = m[1];
-      const monthName = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
-      const day = String(parseInt(m[3], 10));
-      let hour = parseInt(m[4], 10);
-      const min = m[5];
-      const ampm = hour >= 12 ? "PM" : "AM";
-      hour = hour % 12 || 12;
-      return `${day} ${monthName} ${year}, ${hour}:${min} ${ampm}`;
+
+      const year = parseInt(m[1], 10);
+      const monthIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+      const day = parseInt(m[3], 10);
+      const hour24 = parseInt(m[4], 10);
+      const min = parseInt(m[5], 10);
+      const sec = parseInt(m[6] || "0", 10);
+
+      // Real agent captures (YYYYMMDD_HHMMSS) are stored in UTC -> convert to local browser time (e.g. IST +05:30)
+      if (isUtcCompact && !isMock) {
+        const dt = new Date(Date.UTC(year, monthIdx, day, hour24, min, sec));
+        const dDay = dt.getDate();
+        const dMonth = months[dt.getMonth()];
+        const dYear = dt.getFullYear();
+        let dHour = dt.getHours();
+        const dMin = String(dt.getMinutes()).padStart(2, "0");
+        const ampm = dHour >= 12 ? "PM" : "AM";
+        dHour = dHour % 12 || 12;
+        return `${dDay} ${dMonth} ${dYear}, ${dHour}:${dMin} ${ampm}`;
+      }
+
+      const ampm = hour24 >= 12 ? "PM" : "AM";
+      const h12 = hour24 % 12 || 12;
+      return `${day} ${months[monthIdx]} ${year}, ${h12}:${String(min).padStart(2, "0")} ${ampm}`;
     }
 
     function frameModelLabel(f) {
@@ -8249,9 +8266,16 @@
       const formatFriendlyTime = (hhmm) => {
         const m = String(hhmm || "").match(/^(\d{2}):(\d{2})$/);
         if (!m) return hhmm;
-        const h = Number(m[1]);
-        const suffix = h >= 12 ? "PM" : "AM";
-        const h12 = h % 12 || 12;
+        const h24 = parseInt(m[1], 10);
+        const minNum = parseInt(m[2], 10);
+        if (!usingMock) {
+          const dt = new Date(Date.UTC(2026, 0, 1, h24, minNum, 0));
+          const lh = dt.getHours();
+          const lm = String(dt.getMinutes()).padStart(2, "0");
+          return `${lh % 12 || 12}:${lm} ${lh >= 12 ? "PM" : "AM"}`;
+        }
+        const suffix = h24 >= 12 ? "PM" : "AM";
+        const h12 = h24 % 12 || 12;
         return `${h12}:${m[2]} ${suffix}`;
       };
       const timeSource = usingMock ? allMock : frames;
@@ -8319,7 +8343,7 @@
         grid.innerHTML = filtered.map((f) => {
           const isGem = isGeminiFrame(f);
           const mLabel = frameModelLabel(f);
-          const tsText = formatCapturedDisplay(f.captured_at || f.display_time);
+          const tsText = formatCapturedDisplay(f.captured_at || f.display_time, Boolean(f.is_mock));
           const score = Number(f.cleanliness_score ?? 0);
           const score10 = (score > 10 ? score / 10 : score).toFixed(1);
           const statusCls = f.status === "critical" ? "critical" : f.status === "needs_attention" ? "needs_attention" : "clean";
@@ -8365,7 +8389,7 @@
 
     function openHierLightbox(frame) {
       const body = $("hierLightboxBody");
-      $("hierLightboxTitle").textContent = `${frame.camera_name || frame.camera_id} — ${formatCapturedDisplay(frame.captured_at || frame.display_time)}`;
+      $("hierLightboxTitle").textContent = `${frame.camera_name || frame.camera_id} — ${formatCapturedDisplay(frame.captured_at || frame.display_time, Boolean(frame.is_mock))}`;
       const isGem = isGeminiFrame(frame);
       const rawScore = Number(frame.cleanliness_score ?? 0);
       const lbScore10 = (rawScore > 10 ? rawScore / 10 : rawScore).toFixed(1);
