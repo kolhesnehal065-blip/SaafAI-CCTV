@@ -636,25 +636,31 @@ async def analyze_uploaded_frame(
     public_id = f"{captured_at}_{uuid.uuid4().hex[:6]}"
     stored_filename = f"{camera_id}_{public_id}.jpg"
 
-    upload_res = await asyncio.to_thread(
-        upload_image_to_cloudinary,
-        image_bytes,
-        public_id,
-        company_id,
-        camera_id,
-    )
+    try:
+        upload_res = await asyncio.to_thread(
+            upload_image_to_cloudinary,
+            image_bytes,
+            public_id,
+            company_id,
+            camera_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Cloudinary upload failed: {exc}")
 
     chosen_provider = (modelProvider or model_provider or "pugarch").strip()
     mime_type = image.content_type or "image/jpeg"
-    analysis = await asyncio.to_thread(
-        analyze_frame,
-        image_bytes,
-        camera_id,
-        mime_type,
-        False,
-        upload_res["secure_url"],
-        chosen_provider,
-    )
+    try:
+        analysis = await asyncio.to_thread(
+            analyze_frame,
+            image_bytes,
+            camera_id,
+            mime_type,
+            False,
+            upload_res["secure_url"],
+            chosen_provider,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI scoring failed ({chosen_provider}): {exc}")
 
     received_at = datetime.now(timezone.utc).isoformat()
     record = {
@@ -668,7 +674,10 @@ async def analyze_uploaded_frame(
         "cloudinary_public_id": upload_res["public_id"],
         **analysis,
     }
-    frame_id = insert_frame(record)
+    try:
+        frame_id = insert_frame(record)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Database save failed: {exc}")
 
     return {
         "id": frame_id,
@@ -894,6 +903,7 @@ def favicon():
 
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 @app.api_route("/login", methods=["GET", "HEAD"], response_class=HTMLResponse)
+@app.api_route("/analytics", methods=["GET", "HEAD"], response_class=HTMLResponse)
 @app.api_route("/companies", methods=["GET", "HEAD"], response_class=HTMLResponse)
 @app.api_route("/companies/{company_id}/platforms", methods=["GET", "HEAD"], response_class=HTMLResponse)
 @app.api_route("/companies/{company_id}/platforms/{platform_id}/cameras", methods=["GET", "HEAD"], response_class=HTMLResponse)

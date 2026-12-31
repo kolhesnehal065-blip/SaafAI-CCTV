@@ -159,9 +159,11 @@ def upload_frame(
             "captured_at": captured_at,
         },
         files={"image": (filename, jpeg_bytes, "image/jpeg")},
-        timeout=45,
+        timeout=90,
     )
-    res.raise_for_status()
+    if not res.ok:
+        detail = res.text.strip()[:300]
+        raise RuntimeError(f"HTTP {res.status_code} from {base_url}/api/v1/frames/analyze: {detail}")
     return res.json()
 
 
