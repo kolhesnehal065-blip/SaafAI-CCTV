@@ -13,8 +13,8 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
-  <script src="/static/js/analytics-service.js?v=4" defer></script>
-  <script src="/static/js/analytics-module.js?v=4" defer></script>
+  <script src="/static/js/analytics-service.js?v=5" defer></script>
+  <script src="/static/js/analytics-module.js?v=5" defer></script>
   <style>
     :root {
       --bg: #f4f7fc;
@@ -7456,10 +7456,19 @@
     }
 
     function formatCapturedDisplay(cap) {
-      const s = String(cap || "");
-      const m = s.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
-      if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
-      return s;
+      const s = String(cap || "").trim();
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      let m = s.match(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})?/);
+      if (!m) m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (!m) return s;
+      const year = m[1];
+      const monthName = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+      const day = String(parseInt(m[3], 10));
+      let hour = parseInt(m[4], 10);
+      const min = m[5];
+      const ampm = hour >= 12 ? "PM" : "AM";
+      hour = hour % 12 || 12;
+      return `${day} ${monthName} ${year}, ${hour}:${min} ${ampm}`;
     }
 
     function frameModelLabel(f) {
@@ -8310,7 +8319,7 @@
         grid.innerHTML = filtered.map((f) => {
           const isGem = isGeminiFrame(f);
           const mLabel = frameModelLabel(f);
-          const tsText = f.display_time || formatCapturedDisplay(f.captured_at);
+          const tsText = formatCapturedDisplay(f.captured_at || f.display_time);
           const score = Number(f.cleanliness_score ?? 0);
           const score10 = (score > 10 ? score / 10 : score).toFixed(1);
           const statusCls = f.status === "critical" ? "critical" : f.status === "needs_attention" ? "needs_attention" : "clean";
@@ -8324,7 +8333,7 @@
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(tsText)}</div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:6px;">
-                  <span class="hier-model-badge ${isGem ? "gemini" : "pugarch"}">Scored by ${escapeHtml(mLabel)}</span>
+                  ${isGem ? `<span class="hier-model-badge gemini">Scored by ${escapeHtml(mLabel)}</span>` : `<span></span>`}
                   <button type="button" class="btn btn-sm" onclick="hierRescoreFrame(${f.id}, ${Boolean(f.is_mock)}, this)">Re-score</button>
                 </div>
               </div>
@@ -8356,14 +8365,14 @@
 
     function openHierLightbox(frame) {
       const body = $("hierLightboxBody");
-      $("hierLightboxTitle").textContent = `${frame.camera_name || frame.camera_id} — ${frame.display_time || formatCapturedDisplay(frame.captured_at)}`;
+      $("hierLightboxTitle").textContent = `${frame.camera_name || frame.camera_id} — ${formatCapturedDisplay(frame.captured_at || frame.display_time)}`;
       const isGem = isGeminiFrame(frame);
       const rawScore = Number(frame.cleanliness_score ?? 0);
       const lbScore10 = (rawScore > 10 ? rawScore / 10 : rawScore).toFixed(1);
       body.innerHTML = `
         <img src="${escapeHtml(frame.image_url)}" alt="${escapeHtml(frame.camera_id)}" class="hier-lightbox-img" />
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <span class="hier-model-badge ${isGem ? "gemini" : "pugarch"}">Scored by ${escapeHtml(frameModelLabel(frame))}</span>
+          ${isGem ? `<span class="hier-model-badge gemini">Scored by ${escapeHtml(frameModelLabel(frame))}</span>` : `<span></span>`}
           <strong style="font-size:0.9rem;">Cleanliness Score: ${escapeHtml(lbScore10)}/10</strong>
         </div>
       `;

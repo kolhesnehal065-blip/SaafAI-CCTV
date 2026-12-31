@@ -539,6 +539,19 @@
     }
   }
 
+  function formatReadableTs(dateStr, timeStr) {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const dm = String(dateStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const tm = String(timeStr || "").match(/^(\d{2}):(\d{2})/);
+    if (!dm || !tm) return `${dateStr || ""} ${timeStr || ""}`.trim();
+    const monthName = months[Math.max(0, Math.min(11, parseInt(dm[2], 10) - 1))];
+    const day = String(parseInt(dm[3], 10));
+    let hour = parseInt(tm[1], 10);
+    const ampm = hour >= 12 ? "PM" : "AM";
+    hour = hour % 12 || 12;
+    return `${day} ${monthName} ${dm[1]}, ${hour}:${tm[2]} ${ampm}`;
+  }
+
   function renderTableHtml(records) {
     const q = state.tableSearch.trim().toLowerCase();
     let list = records.filter((r) =>
@@ -604,7 +617,7 @@
                 const deepLink = `/companies/${encodeURIComponent(r.company_id)}/platforms/${encodeURIComponent(r.platform_id)}/cameras?date=${encodeURIComponent(r.date)}&time=${encodeURIComponent(r.time)}&camera=${encodeURIComponent(r.camera_id)}`;
                 return `
                   <tr>
-                    <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${esc(r.date)} ${esc(r.time)}</td>
+                    <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${esc(formatReadableTs(r.date, r.time))}</td>
                     <td>${esc(r.company_name)}</td>
                     <td>${esc(r.platform_name)}</td>
                     <td><code style="font-size:0.75rem;">${esc(r.camera_id)}</code></td>
